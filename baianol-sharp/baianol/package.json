@@ -1,0 +1,12 @@
+{
+  "name": "baianol-sharp",
+  "version": "1.0.0",
+  "description": "Transpilador de Baianol# (baianês) para JavaScript",
+  "main": "src/index.js",
+  "bin": { "baianol": "bin/baianol.js" },
+  "scripts": {
+    "exemplos": "node bin/baianol.js rodar exemplos/01-notas.bnl && node bin/baianol.js rodar exemplos/02-fibonacci.bnl && node bin/baianol.js rodar exemplos/03-acaraje.bnl",
+    "build": "node bin/baianol.js transpilar exemplos/01-notas.bnl && node bin/baianol.js transpilar exemplos/02-fibonacci.bnl && node bin/baianol.js transpilar exemplos/03-acaraje.bnl"
+  },
+  "license": "MIT"
+}

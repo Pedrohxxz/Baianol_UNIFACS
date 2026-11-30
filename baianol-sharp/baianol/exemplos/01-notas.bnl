@@ -1,0 +1,36 @@
+// Programa 1: Boletim da UNIFACS
+// Mostra: cuidha, arrudeia, vei / opaí / oxente, mísera, disgraça, amostre, listas
+
+cuidha media(notas) {
+  disgraça soma = 0;
+  disgraça i = 0;
+  arroche (i < notas.length) {
+    soma += notas[i];
+    i++;
+  }
+  arrudeia soma / notas.length;
+}
+
+cuidha situacao(m) {
+  vei (m >= 7) {
+    arrudeia "Aprovado, tá rebocado!";
+  } opaí (m >= 4) {
+    arrudeia "Final... se assunte!";
+  } oxente {
+    arrudeia "Reprovado, aí fedeu";
+  }
+}
+
+mísera alunos = [
+  { nome: "Pedro", notas: [8, 9.5, 7] },
+  { nome: "Mainha", notas: [6, 5, 4.5] },
+  { nome: "Lá ele", notas: [2, 3, 1] }
+];
+
+disgraça k = 0;
+arroche (k < alunos.length) {
+  mísera aluno = alunos[k];
+  mísera m = media(aluno.notas);
+  amostre(aluno.nome + ": média " + m.toFixed(1) + " -> " + situacao(m));
+  k++;
+}

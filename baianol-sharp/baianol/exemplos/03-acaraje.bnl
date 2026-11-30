@@ -1,0 +1,58 @@
+// Programa 3: Pedido na barraca de acarajé
+// Mostra: traga (importando BaiaNON), cuidha como construtor, issae (this),
+//         zerobala (new), vazio (null), objetos e métodos
+
+traga cardapio de "./cardapio.bjson";
+
+cuidha Pedido(cliente) {
+  issae.cliente = cliente;
+  issae.itens = [];
+
+  issae.adicionar = cuidha (nomeItem, qtd) {
+    disgraça i = 0;
+    arroche (i < cardapio.itens.length) {
+      mísera item = cardapio.itens[i];
+      vei (item.nome === nomeItem) {
+        issae.itens.push({ nome: item.nome, qtd: qtd, subtotal: item.preco * qtd });
+        arrudeia rebocado;
+      }
+      i++;
+    }
+    amostre("Oxe! Não tem " + nomeItem + " no cardápio.");
+    arrudeia aonde;
+  };
+
+  issae.total = cuidha () {
+    disgraça soma = 0;
+    disgraça i = 0;
+    arroche (i < issae.itens.length) {
+      soma += issae.itens[i].subtotal;
+      i++;
+    }
+    arrudeia soma;
+  };
+}
+
+amostre("Barraca:", cardapio.barraca, "-", cardapio.bairro);
+vei (!cardapio.aberta) {
+  amostre("Fechou, meu rei.");
+} oxente {
+  mísera pedido = zerobala Pedido("Pedro");
+  pedido.adicionar("Acarajé", 2);
+  pedido.adicionar("Guaraná", 1);
+  pedido.adicionar("Moqueca", 1);
+
+  amostre("Pedido de " + pedido.cliente + ":");
+  disgraça i = 0;
+  arroche (i < pedido.itens.length) {
+    mísera it = pedido.itens[i];
+    amostre("  " + it.qtd + "x " + it.nome + " = R$ " + it.subtotal);
+    i++;
+  }
+  amostre("Total: R$ " + pedido.total());
+
+  vei (cardapio.telefone === vazio) amostre("Sem telefone, tem que ir na paleta mesmo.");
+
+  // de volta pro JSON normal, pra mandar pra uma API
+  amostre(JSON.stringify(pedido.itens));
+}

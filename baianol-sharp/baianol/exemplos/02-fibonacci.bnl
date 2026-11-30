@@ -1,0 +1,37 @@
+// Programa 2: Fibonacci e primos
+// Mostra: arroche, morreuai (break), sigacerto (continue), rebocado/aonde, mais (&&), oxe
+
+cuidha ehPrimo(n) {
+  vei (n < 2) arrudeia aonde;
+  disgraça d = 2;
+  arroche (d * d <= n) {
+    vei (n % d === 0) arrudeia aonde;
+    d++;
+  }
+  arrudeia rebocado;
+}
+
+// Fibonacci até passar de 100
+disgraça a = 0, b = 1;
+disgraça sequencia = [];
+arroche (rebocado) {
+  vei (a > 100) morreuai;
+  sequencia.push(a);
+  mísera proximo = a + b;
+  a = b;
+  b = proximo;
+}
+amostre("Fibonacci:", sequencia.join(", "));
+
+// Só os ímpares que são primos, de 1 a 30
+disgraça n = 0;
+disgraça primos = [];
+arroche (n < 30) {
+  n++;
+  vei (n % 2 === 0) sigacerto;
+  vei (ehPrimo(n) mais n > 1) primos.push(n);
+}
+amostre("Primos ímpares até 30:", primos.join(", "));
+
+vei (primos.length > 5) amostre("Renca de primo!");
+oxe amostre("Tiquinho de primo.");

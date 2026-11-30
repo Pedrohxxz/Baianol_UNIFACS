@@ -1,0 +1,14 @@
+// Cardápio no subdialeto BaiaNON (JSON baiano)
+{
+  barraca: "Acarajé da Dinha",
+  bairro: "Rio Vermelho",
+  aberta: rebocado,
+  delivery: aonde,
+  telefone: vazio,
+  itens: [
+    { nome: "Acarajé", preco: 12, apimentado: rebocado },
+    { nome: "Abará", preco: 10, apimentado: rebocado },
+    { nome: "Cocada", preco: 5, apimentado: aonde },
+    { nome: "Guaraná", preco: 6, apimentado: aonde },
+  ],
+}
