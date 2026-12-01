@@ -1,0 +1,660 @@
+<!doctype html>
+<!--
+  INTERFACE VISUAL DO BAIANOL# (página)
+  Página única, sem biblioteca nenhuma: HTML, CSS e JavaScript puros.
+  Ela não transpila nada sozinha: manda o código pro servidor (interface/servidor.js),
+  que usa o mesmo transpilador da linha de comando e executa o resultado no Node.js.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baianol# — Playground</title>
+<style>
+  :root {
+    --fundo: #f4f1ea; --painel: #ffffff; --editor: #fffdf8; --borda: #e0d9cb;
+    --texto: #1f2328; --suave: #6f675b; --azul: #1f4fa0; --vermelho: #c22f2a;
+    --dende: #c96a0c; --verde: #2b7a4b; --selecao: rgba(31, 79, 160, .22);
+    --erro-fundo: rgba(194, 47, 42, .12); --ok-fundo: rgba(43, 122, 75, .10);
+    --terminal: #15181d; --terminal-texto: #e8e6e1;
+    --mono: ui-monospace, "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #121418; --painel: #1a1d23; --editor: #16191e; --borda: #2b3038;
+      --texto: #e6e4df; --suave: #969ba3; --azul: #82abff; --vermelho: #ff7a70;
+      --dende: #f2a64f; --verde: #5ccb8a; --selecao: rgba(130, 171, 255, .28);
+      --erro-fundo: rgba(255, 122, 112, .14); --ok-fundo: rgba(92, 203, 138, .10);
+      --terminal: #0c0e11;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--fundo); color: var(--texto);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-rows: auto auto 1fr; min-height: 100vh;
+  }
+  button, select { font: inherit; color: inherit; }
+  code, kbd { font-family: var(--mono); }
+  /* Sem ligaduras: fontes como a Cascadia desenham ">=" como "≥", o que confunde quem lê código.
+     O !important é porque o atalho "font: ..." usado mais abaixo religaria as ligaduras. */
+  code, kbd, pre, textarea, .editor, .codigo, .arvore, .terminal { font-variant-ligatures: none !important; font-feature-settings: "liga" 0, "calt" 0 !important; }
+  [hidden] { display: none !important; }
+
+  /* ---------- topo ---------- */
+  .topo {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+    padding: 14px 20px; background: var(--painel);
+    border-bottom: 4px solid; border-image: linear-gradient(90deg, var(--azul) 0 33.3%, var(--borda) 33.3% 66.6%, var(--vermelho) 66.6%) 1;
+  }
+  .marca h1 { margin: 0; font-size: 26px; letter-spacing: -.5px; }
+  .marca h1 span { color: var(--dende); }
+  .marca p { margin: 0; color: var(--suave); font-size: 13.5px; }
+  .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .seletor { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 13px; }
+  select, .btn {
+    height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--borda);
+    background: var(--painel); cursor: pointer;
+  }
+  select { min-width: 190px; color: var(--texto); }
+  .btn:hover:not(:disabled) { border-color: var(--suave); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.pri { background: var(--dende); border-color: var(--dende); color: #fff; font-weight: 600; }
+  .btn.pri:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--dende); }
+  .btn kbd { font-size: 11px; opacity: .8; margin-left: 4px; font-weight: 400; }
+
+  /* ---------- esteira (as fases do compilador) ---------- */
+  .esteira {
+    list-style: none; margin: 0; padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: stretch;
+  }
+  .etapa {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; min-width: 180px;
+    background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; position: relative;
+    transition: opacity .2s;
+  }
+  .etapa:not(:last-child)::after {
+    content: "→"; position: absolute; right: -8px; top: 50%; transform: translate(50%, -50%);
+    color: var(--suave); font-size: 14px; z-index: 1;
+  }
+  .etapa:not(:last-child) { margin-right: 14px; }
+  .etapa .num {
+    flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 13px; font-weight: 700; background: var(--fundo); color: var(--suave);
+  }
+  .etapa b { display: block; font-size: 13.5px; }
+  .etapa small { color: var(--suave); font-size: 12px; }
+  .etapa.ok { border-color: color-mix(in srgb, var(--verde) 45%, var(--borda)); background: var(--ok-fundo); }
+  .etapa.ok .num { background: var(--verde); color: #fff; }
+  .etapa.erro { border-color: var(--vermelho); background: var(--erro-fundo); }
+  .etapa.erro .num { background: var(--vermelho); color: #fff; }
+  .etapa.pulado { opacity: .55; border-style: dashed; }
+  .esteira.carregando .etapa { opacity: .5; }
+  .esteira.desatualizada::before {
+    content: "código editado — rode de novo pra atualizar"; order: 99; align-self: center;
+    font-size: 12px; color: var(--dende); margin-left: 4px;
+  }
+
+  /* ---------- painéis ---------- */
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px;
+    padding: 0 20px 20px; min-height: 0;
+  }
+  .painel {
+    background: var(--painel); border: 1px solid var(--borda); border-radius: 12px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .painel-cab {
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 42px; flex: none;
+    border-bottom: 1px solid var(--borda); font-size: 13.5px;
+  }
+  .painel-cab .nome { font-family: var(--mono); font-weight: 600; }
+  .painel-cab .dica { margin-left: auto; color: var(--suave); font-size: 12px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--erro-fundo); color: var(--dende); }
+  .tag.editado { background: color-mix(in srgb, var(--dende) 15%, transparent); }
+
+  /* ---------- editor: textarea transparente por cima de um <pre> colorido ---------- */
+  .editor { flex: 1; display: flex; min-height: 0; background: var(--editor); font: 14px/1.6 var(--mono); }
+  .calha {
+    flex: none; width: 3.4em; padding: 12px 10px 40px 0; text-align: right; overflow: hidden;
+    color: var(--suave); opacity: .7; user-select: none; border-right: 1px solid var(--borda);
+  }
+  .calha .erro { color: var(--vermelho); font-weight: 700; opacity: 1; }
+  .area { position: relative; flex: 1; min-width: 0; }
+  .area pre, .area textarea {
+    position: absolute; inset: 0; margin: 0; border: 0; padding: 12px 14px 40px;
+    font: inherit; letter-spacing: normal; white-space: pre; tab-size: 2;
+  }
+  .area pre { overflow: hidden; pointer-events: none; padding-right: 60px; }
+  .area textarea {
+    resize: none; outline: none; background: transparent; color: transparent;
+    caret-color: var(--texto); overflow: auto;
+  }
+  .area textarea::selection { background: var(--selecao); color: transparent; }
+  .ln { min-height: 1.6em; }
+  .ln-erro { background: var(--erro-fundo); box-shadow: inset 3px 0 var(--vermelho); }
+
+  .kw { color: var(--dende); font-weight: 600; }
+  .str { color: var(--verde); }
+  .num { color: var(--azul); }
+  .com { color: var(--suave); font-style: italic; }
+
+  .caixa-erro {
+    flex: none; margin: 0; padding: 10px 14px; border-top: 1px solid var(--vermelho);
+    background: var(--erro-fundo); font-size: 13.5px; display: flex; gap: 10px; align-items: baseline;
+  }
+  .caixa-erro b { color: var(--vermelho); white-space: nowrap; }
+  .caixa-erro code { font-size: 13px; }
+  .link { background: none; border: 0; padding: 0; color: var(--azul); cursor: pointer; text-decoration: underline; white-space: nowrap; margin-left: auto; }
+
+  /* ---------- abas ---------- */
+  .abas { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--borda); flex: none; overflow-x: auto; }
+  .abas button {
+    background: none; border: 0; padding: 0 12px; height: 42px; cursor: pointer; color: var(--suave);
+    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-size: 14px;
+  }
+  .abas button[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--dende); font-weight: 600; }
+  .abas .cont { font-size: 11px; color: var(--suave); font-weight: 400; margin-left: 4px; }
+  .conteudo { flex: 1; min-height: 0; overflow: auto; }
+  .aba { padding: 14px; }
+  .aba[hidden] { display: none; }
+  .legenda { margin: 0 0 10px; color: var(--suave); font-size: 13px; }
+  .vazio-msg { color: var(--suave); font-size: 14px; padding: 8px 0; }
+
+  /* saída: cara de terminal */
+  .terminal {
+    margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--terminal); color: var(--terminal-texto);
+    font: 13.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; min-height: 120px;
+  }
+  .terminal .prompt { color: #8fa0b5; }
+  .terminal .stderr { color: #ff8a80; }
+  .terminal .fim { color: #8fa0b5; display: block; margin-top: 10px; }
+  .terminal .fim.ruim { color: #ffb86b; }
+
+  /* código gerado, com número de linha */
+  .codigo { display: flex; font: 13.5px/1.6 var(--mono); border: 1px solid var(--borda); border-radius: 10px; background: var(--editor); overflow: auto; }
+  .codigo .nums { flex: none; padding: 12px 10px 12px 0; width: 3.4em; text-align: right; color: var(--suave); opacity: .7; user-select: none; border-right: 1px solid var(--borda); }
+  .codigo pre { margin: 0; padding: 12px 14px; font: inherit; flex: 1; }
+
+  /* tabelas (tokens e lexemas) */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; font-weight: 600; color: var(--suave); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 6px 10px; border-bottom: 1px solid var(--borda); position: sticky; top: -14px; background: var(--painel); }
+  td { padding: 4px 10px; border-bottom: 1px solid color-mix(in srgb, var(--borda) 60%, transparent); vertical-align: top; }
+  td code { font-size: 13px; }
+  .tokens tr[data-l] { cursor: pointer; }
+  .tokens tr[data-l]:hover td { background: var(--selecao); }
+  .tokens tr.baiano td:nth-child(3) code { color: var(--dende); font-weight: 600; }
+  .pos { color: var(--suave); font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .tipo { font-size: 12px; padding: 1px 6px; border-radius: 4px; background: var(--fundo); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 99px; background: var(--fundo); border: 1px solid var(--borda); }
+
+  /* árvore sintática */
+  .arvore { font: 13px/1.7 var(--mono); }
+  .arvore details { padding-left: 18px; border-left: 1px dashed var(--borda); margin-left: 4px; }
+  .arvore > details { border-left: 0; padding-left: 0; margin-left: 0; }
+  .arvore summary { cursor: pointer; margin-left: -14px; list-style-position: outside; }
+  .arvore .folha { padding-left: 4px; }
+  .arvore .no { color: var(--azul); font-weight: 700; }
+  .arvore .chave { color: var(--suave); }
+  .arvore .val { color: var(--verde); }
+  .barra { display: flex; gap: 8px; margin-bottom: 10px; }
+  .barra .btn { height: 30px; font-size: 13px; }
+
+  @media (max-width: 900px) {
+    body { display: block; }
+    main { grid-template-columns: 1fr; padding: 0 12px 16px; }
+    .painel { height: 70vh; }
+    .topo { padding: 12px 16px; }
+    .esteira { padding: 12px 16px; }
+    .etapa { min-width: 0; flex: 1 1 40%; }
+    .etapa:not(:last-child)::after { display: none; }
+    .etapa:not(:last-child) { margin-right: 0; }
+    select { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="marca">
+    <h1>Baianol<span>#</span></h1>
+    <p>baianês soteropolitano → JavaScript, rodando no Node.js</p>
+  </div>
+  <div class="acoes">
+    <label class="seletor">Programa <select id="arquivo" aria-label="Programa"></select></label>
+    <button class="btn" id="restaurar" title="Volta ao conteúdo original do arquivo">Restaurar</button>
+    <button class="btn" id="baixar" disabled>Baixar .js</button>
+    <button class="btn pri" id="rodar">▶ Rodar <kbd>Ctrl+Enter</kbd></button>
+  </div>
+</header>
+
+<ol class="esteira" id="esteira" aria-label="Fases do transpilador"></ol>
+
+<main>
+  <section class="painel" aria-label="Código Baianol#">
+    <div class="painel-cab">
+      <span class="nome" id="nome-arquivo">—</span>
+      <span class="tag editado" id="tag-editado" hidden>editado</span>
+      <span class="dica">Tab indenta · Ctrl+Enter roda</span>
+    </div>
+    <div class="editor">
+      <div class="calha" id="calha" aria-hidden="true"></div>
+      <div class="area">
+        <pre id="realce" aria-hidden="true"></pre>
+        <textarea id="fonte" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="Editor de código"></textarea>
+      </div>
+    </div>
+    <div class="caixa-erro" id="caixa-erro" hidden></div>
+  </section>
+
+  <section class="painel" aria-label="Resultado">
+    <div class="abas" role="tablist" id="abas">
+      <button role="tab" data-aba="saida" aria-selected="true">Saída</button>
+      <button role="tab" data-aba="js" aria-selected="false">JavaScript</button>
+      <button role="tab" data-aba="tokens" aria-selected="false">Tokens <span class="cont" id="cont-tokens"></span></button>
+      <button role="tab" data-aba="arvore" aria-selected="false">Árvore (AST)</button>
+      <button role="tab" data-aba="lexemas" aria-selected="false">Lexemas</button>
+    </div>
+    <div class="conteudo" id="conteudo">
+      <div class="aba" id="aba-saida"></div>
+      <div class="aba" id="aba-js" hidden></div>
+      <div class="aba" id="aba-tokens" hidden></div>
+      <div class="aba" id="aba-arvore" hidden></div>
+      <div class="aba" id="aba-lexemas" hidden></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ============================================================================
+// Utilidades
+// ============================================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function api(caminho, corpo) {
+  const opcoes = corpo === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+  };
+  const r = await fetch(caminho, opcoes);
+  if (!r.ok) throw new Error(`o servidor respondeu ${r.status}`);
+  return r.json();
+}
+
+// O que cada tipo de token vira no JavaScript (só pra mostrar na tela).
+const JS_DO_TOKEN = {
+  RETURN: 'return', IF: 'if', ELSE: 'else', ELSEIF: 'else if', CONST: 'const', LET: 'let',
+  LOG: 'console.log', WHILE: 'while', IMPORT: 'require (import)', FUNCTION: 'function',
+  THIS: 'this', NEW: 'new', TRUE: 'true', FALSE: 'false', NULL: 'null', BREAK: 'break',
+  CONTINUE: 'continue', AND: '&&', FROM: '(auxiliar do traga)',
+};
+const PALAVRAS_JS = new Set('const let var function return if else while for break continue new this true false null undefined require typeof console'.split(' '));
+const NOME_FASE = {
+  lexico: 'análise léxica', sintatico: 'análise sintática', gerador: 'geração de código',
+  baianon: 'análise do BaiaNON', servidor: 'comunicação com o servidor',
+};
+const NOVO_NOME = 'novo.bnl';
+const NOVO_CONTEUDO = `// Programa novo em Baianol#
+mísera nome = "meu rei";
+disgraça vezes = 0;
+
+arroche (vezes < 3) {
+  amostre("E aí, " + nome + "! Volta " + (vezes + 1));
+  vezes++;
+}
+`;
+
+const estado = {
+  arquivos: [], atual: null, original: '', palavrasBaianas: new Set(), lexemas: {},
+  ultimo: null, rodando: false,
+};
+
+const ed = $('#fonte'), realce = $('#realce'), calha = $('#calha');
+
+// ============================================================================
+// Realce de sintaxe (bem simples, só pra ficar legível)
+// ============================================================================
+// Acha comentários, strings, números e palavras. Aceita letra acentuada (\p{L}),
+// igual o lexer do Baianol#, pra "mísera" e "disgraça" ficarem coloridas.
+const RE_REALCE = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(\d+(?:\.\d+)?)|([\p{L}_$][\p{L}\p{N}_$]*)/gu;
+
+// Devolve uma lista de linhas já em HTML. Quebra por linha no final pra que um
+// comentário /* */ de várias linhas continue colorido em todas elas.
+function realcarLinhas(texto, palavras) {
+  const linhas = [[]];
+  const empurrar = (pedaco, classe) => {
+    pedaco.split('\n').forEach((parte, i) => {
+      if (i > 0) linhas.push([]);
+      if (parte) linhas[linhas.length - 1].push(classe ? `<span class="${classe}">${esc(parte)}</span>` : esc(parte));
+    });
+  };
+  let fim = 0;
+  for (const m of texto.matchAll(RE_REALCE)) {
+    empurrar(texto.slice(fim, m.index), null);
+    const classe = m[1] ? 'com' : m[2] ? 'str' : m[3] ? 'num' : palavras.has(m[4]) ? 'kw' : null;
+    empurrar(m[0], classe);
+    fim = m.index + m[0].length;
+  }
+  empurrar(texto.slice(fim), null);
+  return linhas.map((l) => l.join(''));
+}
+
+function codigoComLinhas(texto, palavras) {
+  const linhas = realcarLinhas(texto.replace(/\n$/, ''), palavras);
+  return `<div class="codigo"><div class="nums">${linhas.map((_, i) => `<div>${i + 1}</div>`).join('')}</div>`
+    + `<pre>${linhas.map((l) => `<div class="ln">${l || ' '}</div>`).join('')}</pre></div>`;
+}
+
+// ============================================================================
+// Editor
+// ============================================================================
+function linhaDoErro() {
+  const r = estado.ultimo;
+  return r && r.erro && r.erro.linha ? r.erro.linha : null;
+}
+
+function atualizarEditor() {
+  const linhas = realcarLinhas(ed.value, estado.palavrasBaianas);
+  const erro = linhaDoErro();
+  realce.innerHTML = linhas.map((l, i) => `<div class="ln${i + 1 === erro ? ' ln-erro' : ''}">${l || ' '}</div>`).join('');
+  calha.innerHTML = linhas.map((_, i) => `<div${i + 1 === erro ? ' class="erro"' : ''}>${i + 1}</div>`).join('');
+  sincronizarRolagem();
+  $('#tag-editado').hidden = ed.value === estado.original;
+  const r = estado.ultimo;
+  $('#esteira').classList.toggle('desatualizada', !!r && r.fonte !== ed.value);
+}
+
+function sincronizarRolagem() {
+  realce.scrollTop = ed.scrollTop;
+  realce.scrollLeft = ed.scrollLeft;
+  calha.scrollTop = ed.scrollTop;
+}
+
+// Coloca o cursor numa linha/coluna do editor (usado pelo erro e pelos tokens).
+function irPara(linha, coluna = 1, tamanho = 0) {
+  const linhas = ed.value.split('\n');
+  let indice = 0;
+  for (let i = 0; i < linha - 1 && i < linhas.length; i++) indice += linhas[i].length + 1;
+  indice += Math.max(0, coluna - 1);
+  ed.focus();
+  ed.setSelectionRange(indice, indice + tamanho);
+  const alturaLinha = parseFloat(getComputedStyle(ed).lineHeight);
+  ed.scrollTop = Math.max(0, (linha - 4) * alturaLinha);
+  sincronizarRolagem();
+}
+
+ed.addEventListener('input', atualizarEditor);
+ed.addEventListener('scroll', sincronizarRolagem);
+ed.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab' && !e.shiftKey) {
+    e.preventDefault();
+    // execCommand mantém o Ctrl+Z funcionando; setRangeText é o plano B.
+    if (!document.execCommand('insertText', false, '  ')) {
+      ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end');
+      atualizarEditor();
+    }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar(); }
+});
+
+// ============================================================================
+// Arquivos
+// ============================================================================
+const ehBaianon = () => estado.atual.endsWith('.bjson');
+
+function abrir(nome) {
+  const arq = estado.arquivos.find((a) => a.nome === nome);
+  estado.atual = nome;
+  // O textarea sempre usa "\n"; o arquivo pode vir com "\r\n" (Windows).
+  estado.original = (arq ? arq.conteudo : NOVO_CONTEUDO).replace(/\r\n/g, '\n');
+  estado.ultimo = null;
+  ed.value = estado.original;
+  ed.scrollTop = 0; ed.scrollLeft = 0;
+  $('#arquivo').value = nome;
+  $('#nome-arquivo').textContent = nome;
+  $('#baixar').textContent = ehBaianon() ? 'Baixar .json' : 'Baixar .js';
+  atualizarEditor();
+  rodar();
+}
+
+$('#arquivo').addEventListener('change', (e) => {
+  if (ed.value !== estado.original && !confirm('Descartar o que você editou?')) {
+    e.target.value = estado.atual;
+    return;
+  }
+  abrir(e.target.value);
+});
+
+$('#rodar').addEventListener('click', rodar);
+
+$('#restaurar').addEventListener('click', () => {
+  ed.value = estado.original;
+  atualizarEditor();
+});
+
+$('#baixar').addEventListener('click', () => {
+  const r = estado.ultimo;
+  const conteudo = r && (r.js || r.json);
+  if (!conteudo) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: r.js ? 'text/javascript' : 'application/json' }));
+  a.download = estado.atual.replace(/\.(bnl|bjson)$/, '') + (r.js ? '.js' : '.json');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ============================================================================
+// Rodar: manda pro servidor e desenha o resultado
+// ============================================================================
+async function rodar() {
+  if (estado.rodando || !estado.atual) return;
+  estado.rodando = true;
+  $('#rodar').disabled = true;
+  $('#esteira').classList.add('carregando');
+  const fonte = ed.value;
+  const baianon = ehBaianon();
+  try {
+    estado.ultimo = await api(baianon ? '/api/baianon' : '/api/rodar', { fonte });
+  } catch (e) {
+    estado.ultimo = { erro: { fase: 'servidor', mensagem: `Oxe! Não consegui falar com o servidor (${e.message}). Ele ainda está rodando no terminal?` } };
+  }
+  estado.ultimo.fonte = fonte;
+  estado.ultimo.baianon = baianon;
+  estado.rodando = false;
+  $('#rodar').disabled = false;
+  $('#esteira').classList.remove('carregando');
+  renderizarTudo();
+}
+
+function renderizarTudo() {
+  atualizarEditor();
+  renderizarEsteira();
+  renderizarErro();
+  renderizarSaida();
+  renderizarJS();
+  renderizarTokens();
+  renderizarArvore();
+  const r = estado.ultimo;
+  $('#baixar').disabled = !(r && (r.js || r.json));
+}
+
+const contarNos = (v) => (v && typeof v === 'object')
+  ? (v.tipo ? 1 : 0) + Object.values(v).reduce((soma, x) => soma + contarNos(x), 0)
+  : 0;
+
+function renderizarEsteira() {
+  const r = estado.ultimo || {};
+  const ex = r.execucao;
+  const etapas = r.baianon ? [
+    { id: 'lexico', nome: 'Análise léxica', arq: 'lexer.js', feito: r.tokens && `${r.tokens.length} tokens` },
+    { id: 'baianon', nome: 'Análise BaiaNON', arq: 'baianon.js', feito: r.json && 'virou JSON padrão' },
+  ] : [
+    { id: 'lexico', nome: 'Análise léxica', arq: 'lexer.js', feito: r.tokens && `${r.tokens.length} tokens` },
+    { id: 'sintatico', nome: 'Análise sintática', arq: 'parser.js', feito: r.arvore && `${contarNos(r.arvore)} nós na AST` },
+    { id: 'gerador', nome: 'Geração de código', arq: 'gerador.js', feito: r.js && `${r.js.trim().split('\n').length} linhas de JS` },
+    {
+      id: 'node', nome: 'Execução', arq: 'Node.js',
+      feito: ex && !ex.parado && ex.codigo === 0 && `rodou em ${ex.ms} ms`,
+      falhou: ex && (ex.parado ? 'interrompido' : ex.codigo !== 0 && 'erro ao executar'),
+    },
+  ];
+  $('#esteira').innerHTML = etapas.map((e, i) => {
+    const erro = e.falhou || (r.erro && r.erro.fase === e.id && 'falhou');
+    const status = e.feito ? 'ok' : erro ? 'erro' : 'pulado';
+    const icone = status === 'ok' ? '✓' : status === 'erro' ? '✕' : i + 1;
+    const detalhe = e.feito || erro || 'não chegou aqui';
+    return `<li class="etapa ${status}"><span class="num">${icone}</span><div><b>${e.nome}</b><small>${e.arq} · ${esc(detalhe)}</small></div></li>`;
+  }).join('');
+}
+
+function renderizarErro() {
+  const caixa = $('#caixa-erro');
+  const erro = estado.ultimo && estado.ultimo.erro;
+  caixa.hidden = !erro;
+  if (!erro) return;
+  caixa.innerHTML = `<b>Erro na ${NOME_FASE[erro.fase] || erro.fase}</b><code>${esc(erro.mensagem)}</code>`
+    + (erro.linha ? `<button class="link" id="ir-erro">ir pra linha ${erro.linha}</button>` : '');
+  if (erro.linha) $('#ir-erro').onclick = () => irPara(erro.linha, erro.coluna || 1, 1);
+}
+
+function renderizarSaida() {
+  const r = estado.ultimo;
+  const alvo = $('#aba-saida');
+  if (!r) { alvo.innerHTML = '<p class="vazio-msg">Rodando…</p>'; return; }
+
+  if (r.baianon) {
+    alvo.innerHTML = r.json
+      ? `<p class="legenda">BaiaNON convertido em JSON padrão. É isso que o <code>traga</code> embute no .js de quem importa este arquivo.
+         (Editar aqui não muda o arquivo no disco.)</p>${codigoComLinhas(r.json, new Set(['true', 'false', 'null']))}`
+      : `<div class="terminal"><span class="stderr">${esc(r.erro.mensagem)}</span></div>`;
+    return;
+  }
+
+  if (!r.execucao) {
+    alvo.innerHTML = `<p class="legenda">O programa não chegou a rodar: deu erro na ${NOME_FASE[r.erro.fase] || r.erro.fase}.</p>`
+      + `<div class="terminal"><span class="stderr">${esc(r.erro.mensagem)}</span></div>`;
+    return;
+  }
+
+  const ex = r.execucao;
+  let fim;
+  if (ex.parado === 'tempo') fim = '<span class="fim ruim">Oxe! Passou de 5 segundos rodando e foi parado. Laço infinito?</span>';
+  else if (ex.parado === 'saida') fim = '<span class="fim ruim">Oxe! Imprimiu demais e foi parado.</span>';
+  else if (ex.codigo !== 0) fim = `<span class="fim ruim">— terminou com erro (código ${ex.codigo}) em ${ex.ms} ms</span>`;
+  else fim = `<span class="fim">— terminou em ${ex.ms} ms</span>`;
+  const saida = ex.saida ? esc(ex.saida.replace(/\n$/, '')) : '<span class="prompt">(o programa não imprimiu nada)</span>';
+  const erros = ex.erros ? `\n<span class="stderr">${esc(ex.erros)}</span>` : '';
+  alvo.innerHTML = `<pre class="terminal"><span class="prompt">$ node ${esc(estado.atual.replace(/\.bnl$/, '.js'))}</span>\n${saida}${erros}${fim}</pre>`;
+}
+
+function renderizarJS() {
+  const r = estado.ultimo;
+  const alvo = $('#aba-js');
+  if (r && r.baianon) { alvo.innerHTML = '<p class="vazio-msg">BaiaNON vira JSON, não JavaScript. Veja a aba Saída.</p>'; return; }
+  alvo.innerHTML = r && r.js
+    ? `<p class="legenda">Código gerado pelo <code>gerador.js</code>. É exatamente isso que o Node.js executa.</p>${codigoComLinhas(r.js, PALAVRAS_JS)}`
+    : '<p class="vazio-msg">Sem JavaScript: a transpilação parou antes da geração de código.</p>';
+}
+
+function renderizarTokens() {
+  const r = estado.ultimo;
+  const alvo = $('#aba-tokens');
+  $('#cont-tokens').textContent = r && r.tokens ? r.tokens.length : '';
+  if (!r || !r.tokens) { alvo.innerHTML = '<p class="vazio-msg">Sem tokens: o erro aconteceu já na análise léxica.</p>'; return; }
+  const baianos = r.tokens.filter((t) => estado.palavrasBaianas.has(t.valor) && JS_DO_TOKEN[t.tipo]);
+  const linhas = r.tokens.map((t) => {
+    const baiano = estado.palavrasBaianas.has(t.valor) && JS_DO_TOKEN[t.tipo];
+    return `<tr data-l="${t.linha}" data-c="${t.coluna}" data-t="${String(t.valor).length}" class="${baiano ? 'baiano' : ''}">`
+      + `<td class="pos">${t.linha}:${t.coluna}</td><td><code class="tipo">${esc(t.tipo)}</code></td>`
+      + `<td><code>${esc(t.valor)}</code></td><td>${baiano ? `<code>${esc(JS_DO_TOKEN[t.tipo])}</code>` : ''}</td></tr>`;
+  }).join('');
+  alvo.innerHTML = `<p class="legenda">Saída do <code>lexer.js</code>: o texto quebrado em pedaços com tipo. Clique num token pra ver onde ele está no código.</p>
+    <div class="chips"><span class="chip">${r.tokens.length} tokens</span><span class="chip">${baianos.length} palavras baianas</span></div>
+    <table class="tokens"><thead><tr><th>Linha:col</th><th>Tipo</th><th>Valor</th><th>Vira no JS</th></tr></thead><tbody>${linhas}</tbody></table>`;
+}
+$('#aba-tokens').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-l]');
+  if (tr) irPara(+tr.dataset.l, +tr.dataset.c, +tr.dataset.t);
+});
+
+// Desenha a AST como uma árvore que abre e fecha (<details>).
+// Campos simples (nome, op, valor...) aparecem do lado do tipo do nó;
+// campos que são outros nós viram filhos.
+function noHtml(valor, chave) {
+  const rotulo = chave !== undefined ? `<span class="chave">${esc(chave)}:</span> ` : '';
+  const simples = (v) => v === null || typeof v !== 'object' || (Array.isArray(v) && v.every((x) => x === null || typeof x !== 'object'));
+  if (simples(valor)) return `<div class="folha">${rotulo}<span class="val">${esc(JSON.stringify(valor))}</span></div>`;
+  if (Array.isArray(valor)) {
+    return `<details open><summary>${rotulo}<span class="chave">[${valor.length}]</span></summary>${valor.map((v, i) => noHtml(v, i)).join('')}</details>`;
+  }
+  const campos = Object.entries(valor).filter(([k]) => k !== 'tipo');
+  const resumo = campos.filter(([, v]) => simples(v))
+    .map(([k, v]) => `<span class="chave">${esc(k)}=</span><span class="val">${esc(JSON.stringify(v))}</span>`).join(' ');
+  const filhos = campos.filter(([, v]) => !simples(v));
+  const cabeca = `${rotulo}<span class="no">${esc(valor.tipo || '{ }')}</span> ${resumo}`;
+  if (!filhos.length) return `<div class="folha">${cabeca}</div>`;
+  return `<details open><summary>${cabeca}</summary>${filhos.map(([k, v]) => noHtml(v, k)).join('')}</details>`;
+}
+
+function renderizarArvore() {
+  const r = estado.ultimo;
+  const alvo = $('#aba-arvore');
+  if (r && r.baianon) { alvo.innerHTML = '<p class="vazio-msg">O <code>baianon.js</code> converte direto pra JSON, sem montar uma AST separada.</p>'; return; }
+  if (!r || !r.arvore) { alvo.innerHTML = '<p class="vazio-msg">Sem árvore: a análise sintática não terminou.</p>'; return; }
+  alvo.innerHTML = `<p class="legenda">Saída do <code>parser.js</code>: a árvore sintática abstrata (${contarNos(r.arvore)} nós). O gerador percorre esta árvore pra escrever o JavaScript.</p>
+    <div class="barra"><button class="btn" data-abrir="1">Expandir tudo</button><button class="btn" data-abrir="0">Recolher tudo</button></div>
+    <div class="arvore">${noHtml(r.arvore)}</div>`;
+  alvo.querySelectorAll('[data-abrir]').forEach((b) => {
+    b.onclick = () => alvo.querySelectorAll('.arvore details').forEach((d, i) => { d.open = b.dataset.abrir === '1' || i === 0; });
+  });
+}
+
+function renderizarLexemas() {
+  const porTipo = {};
+  for (const [palavra, tipo] of Object.entries(estado.lexemas)) (porTipo[tipo] ||= []).push(palavra);
+  const linhas = Object.entries(porTipo).map(([tipo, palavras]) =>
+    `<tr><td>${palavras.map((p) => `<code class="kw">${esc(p)}</code>`).join(' / ')}</td><td><code class="tipo">${esc(tipo)}</code></td><td><code>${esc(JS_DO_TOKEN[tipo] || '')}</code></td></tr>`).join('');
+  $('#aba-lexemas').innerHTML = `<p class="legenda">Palavras reservadas do Baianol#, lidas direto de <code>src/lexemas.js</code>.</p>
+    <table><thead><tr><th>Baianol#</th><th>Token</th><th>JavaScript</th></tr></thead><tbody>${linhas}</tbody></table>`;
+}
+
+// ============================================================================
+// Abas
+// ============================================================================
+$('#abas').addEventListener('click', (e) => {
+  const botao = e.target.closest('button[data-aba]');
+  if (!botao) return;
+  document.querySelectorAll('#abas button').forEach((b) => b.setAttribute('aria-selected', String(b === botao)));
+  document.querySelectorAll('.aba').forEach((a) => { a.hidden = a.id !== `aba-${botao.dataset.aba}`; });
+  $('#conteudo').scrollTop = 0;
+});
+
+// ============================================================================
+// Começo: busca os lexemas e os exemplos e abre o primeiro programa
+// ============================================================================
+(async function iniciar() {
+  try {
+    const [lexemas, arquivos] = await Promise.all([api('/api/lexemas'), api('/api/exemplos')]);
+    estado.lexemas = lexemas;
+    estado.palavrasBaianas = new Set(Object.keys(lexemas));
+    estado.arquivos = arquivos;
+  } catch (e) {
+    $('#aba-saida').innerHTML = `<div class="terminal"><span class="stderr">Oxe! Não consegui falar com o servidor (${esc(e.message)}).
+Abra a interface com:  npm run interface</span></div>`;
+    return;
+  }
+  $('#arquivo').innerHTML = estado.arquivos.map((a) => `<option value="${esc(a.nome)}">${esc(a.nome)}</option>`).join('')
+    + `<option value="${NOVO_NOME}">+ programa novo</option>`;
+  renderizarLexemas();
+  const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl'));
+  abrir(primeiro ? primeiro.nome : NOVO_NOME);
+})();
+</script>
+</body>
+</html>

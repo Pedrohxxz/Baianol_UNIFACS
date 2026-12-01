@@ -11,6 +11,7 @@
 //   node bin/baianol.js tokens     programa.bnl          -> mostra os tokens (pra depurar o léxico)
 //   node bin/baianol.js arvore     programa.bnl          -> mostra a AST (pra depurar o parser)
 //   node bin/baianol.js json       dados.bjson           -> converte BaiaNON em JSON normal
+//   node bin/baianol.js interface                        -> abre a interface visual no navegador
 
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +23,14 @@ const { baianonParaJSON } = require('../src/baianon');
 // Os dois primeiros a gente ignora (por isso as duas vírgulas vazias).
 const [, , comando, arquivo, saida] = process.argv;
 
+// A interface visual é o único comando que não precisa de arquivo: ela sobe um
+// servidor local e abre a página no navegador (veja interface/servidor.js).
+// O "return" aqui encerra este script; quem continua rodando é o servidor.
+if (comando === 'interface') {
+  require('../interface/servidor').iniciar();
+  return;
+}
+
 // Faltou comando ou arquivo? Mostra o manual rapidinho e sai com erro.
 if (!comando || !arquivo) {
   console.log(`Baianol# — transpilador de baianês pra JavaScript
@@ -31,7 +40,8 @@ Uso:
   baianol transpilar <arquivo.bnl> [saida.js]
   baianol tokens     <arquivo.bnl>
   baianol arvore     <arquivo.bnl>
-  baianol json       <arquivo.bjson>`);
+  baianol json       <arquivo.bjson>
+  baianol interface`);
   process.exit(1);
 }
 

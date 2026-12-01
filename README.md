@@ -7,6 +7,24 @@ Trabalho da A3 de Teoria da Computação e Compiladores — UNIFACS.
 
 Precisa só do Node.js (v16+). Não tem dependência externa.
 
+### Interface visual
+
+```bash
+npm run interface
+```
+
+Abre `http://localhost:3030` no navegador: um editor de Baianol# com os programas de `exemplos/`.
+Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do transpilador:
+
+- a esteira **Léxico → Sintático → Gerador → Node.js**, marcando onde parou se houver erro;
+- abas com a **saída** do programa, o **JavaScript** gerado, a lista de **tokens**, a **árvore (AST)** e a tabela de **lexemas**;
+- erros de compilação com a linha marcada no editor.
+
+A página só exibe os resultados. Quem transpila é o mesmo código da linha de comando, e o JavaScript gerado roda num processo Node.js separado, que é parado depois de 5 segundos (para o caso de um laço infinito).
+O servidor só aceita conexões da própria máquina. Para usar outra porta, defina a variável de ambiente `PORTA`.
+
+### Linha de comando
+
 ```bash
 node bin/baianol.js rodar      exemplos/01-notas.bnl     # transpila e executa
 node bin/baianol.js transpilar exemplos/01-notas.bnl     # gera exemplos/01-notas.js
@@ -32,6 +50,7 @@ código .bnl ──► Léxico ──► tokens ──► Sintático ──► A
 | `src/gerador.js` | Geração de código | Percorre a AST e escreve o JavaScript equivalente, já indentado |
 | `src/baianon.js` | Subdialeto JSON | Lê arquivos `.bjson` (BaiaNON) e converte em JSON padrão |
 | `bin/baianol.js` | — | Linha de comando |
+| `interface/` | — | Interface visual: `servidor.js` (HTTP puro do Node) e `index.html` (a página) |
 
 Os erros também vêm em baianês: `Oxe! Esperava ';' mas veio 'amostre' (linha 2, coluna 1)`.
 

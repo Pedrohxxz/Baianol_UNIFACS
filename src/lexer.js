@@ -21,6 +21,9 @@ class ErroBaiano extends Error {
   constructor(msg, linha, coluna) {
     super(`Oxe! ${msg} (linha ${linha}, coluna ${coluna})`);
     this.name = 'ErroBaiano';
+    // Guarda a posição separada também, pra interface visual marcar a linha do erro.
+    this.linha = linha;
+    this.coluna = coluna;
   }
 }
 
