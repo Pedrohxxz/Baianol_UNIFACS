@@ -1,8 +1,21 @@
 // Programa 3: Pedido na barraca de acarajé
-// Mostra: traga (importando BaiaNON), cuidha como construtor, issae (this),
-//         zerobala (new), vazio (null), objetos e métodos
+// Mostra: traga (importando BaiaNON e um módulo), cuidha como construtor,
+//         issae (this), zerobala (new), vazio (null), objetos e métodos
+//
+// O pedido vem de entrada(...): pela linha de comando é o pedido de exemplo
+// abaixo; pela interface visual, é o que a pessoa monta clicando no cardápio.
 
 traga cardapio de "./cardapio.bjson";
+traga entrada de "./entrada.js";
+
+mísera dados = entrada({
+  cliente: "Pedro",
+  itens: [
+    { nome: "Acarajé", qtd: 2 },
+    { nome: "Guaraná", qtd: 1 },
+    { nome: "Moqueca", qtd: 1 }
+  ]
+});
 
 cuidha Pedido(cliente) {
   issae.cliente = cliente;
@@ -12,7 +25,8 @@ cuidha Pedido(cliente) {
     disgraça i = 0;
     arroche (i < cardapio.itens.length) {
       mísera item = cardapio.itens[i];
-      vei (item.nome === nomeItem) {
+      // compara em minúsculas: "cocada" e "Cocada" são o mesmo item
+      vei (item.nome.toLowerCase() === nomeItem.toLowerCase()) {
         issae.itens.push({ nome: item.nome, qtd: qtd, subtotal: item.preco * qtd });
         arrudeia rebocado;
       }
@@ -37,10 +51,22 @@ amostre("Barraca:", cardapio.barraca, "-", cardapio.bairro);
 vei (!cardapio.aberta) {
   amostre("Fechou, meu rei.");
 } oxente {
-  mísera pedido = zerobala Pedido("Pedro");
-  pedido.adicionar("Acarajé", 2);
-  pedido.adicionar("Guaraná", 1);
-  pedido.adicionar("Moqueca", 1);
+  // O cardápio, uma linha por item
+  disgraça c = 0;
+  arroche (c < cardapio.itens.length) {
+    mísera item = cardapio.itens[c];
+    disgraça pimenta = "sem pimenta";
+    vei (item.apimentado) pimenta = "apimentado";
+    amostre("Cardápio | " + item.nome + " | R$ " + item.preco + " | " + pimenta);
+    c++;
+  }
+
+  mísera pedido = zerobala Pedido(dados.cliente);
+  disgraça p = 0;
+  arroche (p < dados.itens.length) {
+    pedido.adicionar(dados.itens[p].nome, dados.itens[p].qtd);
+    p++;
+  }
 
   amostre("Pedido de " + pedido.cliente + ":");
   disgraça i = 0;

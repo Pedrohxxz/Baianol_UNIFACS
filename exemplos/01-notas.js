@@ -1,3 +1,4 @@
+const entrada = require("./entrada.js");
 function media(notas) {
   let soma = 0;
   let i = 0;
@@ -16,7 +17,7 @@ function situacao(m) {
     return "Reprovado, aí fedeu";
   }
 }
-const alunos = [{
+const alunos = entrada([{
   nome: "Pedro",
   notas: [8, 9.5, 7]
 }, {
@@ -25,7 +26,7 @@ const alunos = [{
 }, {
   nome: "Lá ele",
   notas: [2, 3, 1]
-}];
+}]);
 let k = 0;
 while (k < alunos.length) {
   const aluno = alunos[k];

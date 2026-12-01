@@ -12,9 +12,11 @@
 //
 // Rotas:
 //   GET  /               -> a página
+//   GET  /telas/<nome>.js -> a "tela" visual de um exemplo (pasta interface/telas/)
 //   GET  /api/exemplos   -> os arquivos .bnl e .bjson da pasta exemplos/
 //   GET  /api/lexemas    -> a tabela de palavras reservadas (src/lexemas.js)
-//   POST /api/rodar      -> { fonte } => tokens, árvore, JavaScript e saída da execução
+//   POST /api/rodar      -> { fonte, entrada? } => tokens, árvore, JavaScript e saída da execução
+//                           ("entrada" são os dados da tela interativa; veja exemplos/entrada.js)
 //   POST /api/baianon    -> { fonte } => tokens e o JSON convertido
 
 const http = require('http');
@@ -28,6 +30,7 @@ const { PALAVRAS_RESERVADAS } = require('../src/lexemas');
 const PORTA = Number(process.env.PORTA) || 3030;
 const PASTA_EXEMPLOS = path.join(__dirname, '..', 'exemplos');
 const PAGINA = path.join(__dirname, 'index.html');
+const PASTA_TELAS = path.join(__dirname, 'telas');
 const TEMPO_LIMITE_MS = 5000;      // programa com laço infinito é parado depois disso
 const SAIDA_MAXIMA = 200 * 1024;   // e programa que imprime sem parar também
 
@@ -54,12 +57,17 @@ function limparErros(texto) {
 
 // Executa o JavaScript gerado num processo Node separado. Assim, se o programa
 // travar (laço infinito) ou quebrar, quem cai é o processo filho, não o servidor.
-function executar(js) {
+function executar(js, entrada) {
   return new Promise((resolve) => {
     const inicio = Date.now();
+    // Os dados da tela vão em JSON numa variável de ambiente, que o
+    // exemplos/entrada.js lê. Sem dados, o programa usa os de exemplo dele.
+    const env = { ...process.env };
+    delete env.BAIANOL_ENTRADA;
+    if (entrada !== undefined && entrada !== null) env.BAIANOL_ENTRADA = JSON.stringify(entrada);
     // "node -" lê o programa da entrada padrão. Rodar com a pasta exemplos/ como
     // diretório atual faz um require("./algo") funcionar igual na linha de comando.
-    const filho = spawn(process.execPath, ['-'], { cwd: PASTA_EXEMPLOS });
+    const filho = spawn(process.execPath, ['-'], { cwd: PASTA_EXEMPLOS, env });
     let saida = '', erros = '', motivo = null;
     const parar = (m) => { if (!motivo) { motivo = m; filho.kill(); } };
     const relogio = setTimeout(() => parar('tempo'), TEMPO_LIMITE_MS);
@@ -88,7 +96,12 @@ function listarExemplos() {
   return fs.readdirSync(PASTA_EXEMPLOS)
     .filter((nome) => /\.(bnl|bjson)$/.test(nome))
     .sort()
-    .map((nome) => ({ nome, conteudo: fs.readFileSync(path.join(PASTA_EXEMPLOS, nome), 'utf8') }));
+    .map((nome) => ({
+      nome,
+      conteudo: fs.readFileSync(path.join(PASTA_EXEMPLOS, nome), 'utf8'),
+      // Um exemplo "01-notas.bnl" tem tela se existir interface/telas/01-notas.js
+      tela: fs.existsSync(path.join(PASTA_TELAS, nome.replace(/\.\w+$/, '') + '.js')),
+    }));
 }
 
 function responder(res, status, corpo, tipo = 'application/json; charset=utf-8') {
@@ -121,7 +134,17 @@ function requisicaoConfiavel(req) {
 
 async function tratar(req, res) {
   if (!requisicaoConfiavel(req)) return responder(res, 403, { erro: 'Oxe! Requisição recusada.' });
-  const rota = `${req.method} ${new URL(req.url, 'http://localhost').pathname}`;
+  const caminho = new URL(req.url, 'http://localhost').pathname;
+  const rota = `${req.method} ${caminho}`;
+
+  // As telas: só aceita nomes simples (letras, números e hífen), pra ninguém
+  // conseguir pedir "../../algum-arquivo" e ler coisa de fora da pasta.
+  const tela = req.method === 'GET' && caminho.match(/^\/telas\/([\w-]+)\.js$/);
+  if (tela) {
+    const arquivo = path.join(PASTA_TELAS, tela[1] + '.js');
+    if (!fs.existsSync(arquivo)) return responder(res, 404, { erro: 'Oxe! Essa tela não existe.' });
+    return responder(res, 200, fs.readFileSync(arquivo, 'utf8'), 'text/javascript; charset=utf-8');
+  }
 
   switch (rota) {
     case 'GET /':
@@ -134,9 +157,9 @@ async function tratar(req, res) {
       return responder(res, 200, PALAVRAS_RESERVADAS);
 
     case 'POST /api/rodar': {
-      const { fonte = '' } = await lerCorpo(req);
+      const { fonte = '', entrada } = await lerCorpo(req);
       const r = compilar(String(fonte));
-      r.execucao = r.js === null ? null : await executar(r.js);
+      r.execucao = r.js === null ? null : await executar(r.js, entrada);
       return responder(res, 200, r);
     }
 

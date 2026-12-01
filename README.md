@@ -17,8 +17,14 @@ Abre `http://localhost:3030` no navegador: um editor de Baianol# com os programa
 Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do transpilador:
 
 - a esteira **Léxico → Sintático → Gerador → Node.js**, marcando onde parou se houver erro;
+- para cada exemplo, uma aba **Tela** com uma interface interativa do programa:
+  - **Boletim:** lançar alunos e notas, tirar alunos da turma;
+  - **SalvadorCard:** escolher o destino, pegar ônibus ou metrô, recarregar e deixar o tempo passar ao longo do dia;
+  - **Acarajé:** montar o pedido com + e − no cardápio, pedir algo que não tem, trocar o nome do cliente;
 - abas com a **saída** do programa, o **JavaScript** gerado, a lista de **tokens**, a **árvore (AST)** e a tabela de **lexemas**;
 - erros de compilação com a linha marcada no editor.
+
+Nas telas, toda a lógica continua no programa Baianol#: a cada clique, a página manda os dados da tela, e o programa roda de novo no Node.js. Ele recebe esses dados com `traga entrada de "./entrada.js";` ([`exemplos/entrada.js`](exemplos/entrada.js)). Pela linha de comando, sem a interface, ele usa os dados de exemplo escritos no próprio programa. Cada tela é um JS feito à mão em `interface/telas/` que só monta os campos e desenha o que o programa imprimiu.
 
 A página só exibe os resultados. Quem transpila é o mesmo código da linha de comando, e o JavaScript gerado roda num processo Node.js separado, que é parado depois de 5 segundos (para o caso de um laço infinito).
 O servidor só aceita conexões da própria máquina. Para usar outra porta, defina a variável de ambiente `PORTA`.
@@ -50,7 +56,7 @@ código .bnl ──► Léxico ──► tokens ──► Sintático ──► A
 | `src/gerador.js` | Geração de código | Percorre a AST e escreve o JavaScript equivalente, já indentado |
 | `src/baianon.js` | Subdialeto JSON | Lê arquivos `.bjson` (BaiaNON) e converte em JSON padrão |
 | `bin/baianol.js` | — | Linha de comando |
-| `interface/` | — | Interface visual: `servidor.js` (HTTP puro do Node) e `index.html` (a página) |
+| `interface/` | — | Interface visual: `servidor.js` (HTTP puro do Node), `index.html` (a página) e `telas/` (a tela de cada exemplo) |
 
 Os erros também vêm em baianês: `Oxe! Esperava ';' mas veio 'amostre' (linha 2, coluna 1)`.
 

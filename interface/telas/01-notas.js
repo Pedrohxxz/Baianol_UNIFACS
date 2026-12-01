@@ -1,0 +1,140 @@
+// ============================================================================
+// TELA DO PROGRAMA 1: Boletim da UNIFACS
+// ============================================================================
+// Toda tela segue o mesmo combinado com a página (interface/index.html):
+//
+//   window.TELAS['<nome do exemplo>'] = {
+//     estilo: '...CSS da tela...',
+//     montar(elemento, ajuda) {
+//       // desenha os campos e botões dentro de "elemento" e, a cada ação,
+//       // chama ajuda.rodar(dados): o programa .bnl roda de novo no Node.js,
+//       // recebendo esses dados pelo exemplos/entrada.js
+//       return { mostrar(saida) { ...desenha o que o programa imprimiu... } };
+//     },
+//   };
+//
+// Aqui a pessoa lança alunos e notas. Quem calcula a média e decide se o aluno
+// passou é o 01-notas.bnl (funções media e situacao); a tela só lê as linhas
+//   "Pedro: média 8.2 -> Aprovado, tá rebocado!"
+// e transforma cada uma num cartão.
+
+(function () {
+  const LINHA = /^(.+): média ([\d.]+) -> ([^,.]+)[,.]*\s*(.*)$/;
+
+  // Os mesmos alunos de exemplo que estão no 01-notas.bnl
+  const EXEMPLO = [
+    { nome: 'Pedro', notas: [8, 9.5, 7] },
+    { nome: 'Mainha', notas: [6, 5, 4.5] },
+    { nome: 'Lá ele', notas: [2, 3, 1] },
+  ];
+
+  const corDaSituacao = (s) => s.startsWith('Aprovado') ? 'var(--verde)'
+    : s.startsWith('Final') ? 'var(--dende)'
+    : 'var(--vermelho)';
+
+  window.TELAS = window.TELAS || {};
+  window.TELAS['01-notas'] = {
+    estilo: `
+      .t-boletim .form .nome { flex: 1 1 150px; }
+      .t-boletim .form .nota input { width: 72px; }
+      .t-boletim .cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+      .t-boletim h2 { margin: 0; font-size: 20px; }
+      .t-boletim .cab p { margin: 2px 0 0; color: var(--suave); font-size: 13.5px; }
+      .t-boletim .cab .acoes { display: flex; gap: 6px; }
+      .t-boletim .cab .btn { height: 30px; font-size: 13px; }
+      .t-boletim .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+      .t-boletim .aluno {
+        background: var(--editor); border: 1px solid var(--borda); border-top: 4px solid var(--cor);
+        border-radius: 12px; padding: 12px 12px 14px 14px; animation: t-entra .25s ease;
+      }
+      @keyframes t-entra { from { opacity: 0; transform: translateY(4px); } }
+      .t-boletim .quem { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+      .t-boletim .quem .btn-x { margin-left: auto; }
+      .t-boletim .avatar {
+        width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+        background: color-mix(in srgb, var(--cor) 18%, transparent); color: var(--cor); font-weight: 700;
+      }
+      .t-boletim .media { font-size: 34px; font-weight: 700; margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+      .t-boletim .media small { font-size: 14px; color: var(--suave); font-weight: 400; }
+      .t-boletim .barra { height: 6px; border-radius: 99px; background: var(--fundo); overflow: hidden; }
+      .t-boletim .barra i { display: block; height: 100%; background: var(--cor); border-radius: 99px; transition: width .3s; }
+      .t-boletim .situacao { margin-top: 10px; font-size: 13.5px; }
+      .t-boletim .situacao b { color: var(--cor); }
+      .t-boletim .situacao span { color: var(--suave); }
+    `,
+
+    montar(elemento, { esc, rodar }) {
+      let alunos = structuredClone(EXEMPLO);
+
+      elemento.innerHTML = `
+        <div class="t-boletim">
+          <form class="form" autocomplete="off">
+            <label class="nome">Aluno <input name="nome" type="text" placeholder="Ex.: Painho" maxlength="30" required></label>
+            <label class="nota">Nota 1 <input name="n1" type="number" min="0" max="10" step="0.1" required></label>
+            <label class="nota">Nota 2 <input name="n2" type="number" min="0" max="10" step="0.1"></label>
+            <label class="nota">Nota 3 <input name="n3" type="number" min="0" max="10" step="0.1"></label>
+            <button class="btn pri">Lançar notas</button>
+          </form>
+          <div class="cab">
+            <div><h2>Boletim UNIFACS</h2><p data-resumo>Calculando…</p></div>
+            <div class="acoes">
+              <button type="button" class="btn" data-acao="exemplo">Turma de exemplo</button>
+              <button type="button" class="btn" data-acao="limpar">Limpar turma</button>
+            </div>
+          </div>
+          <div class="grade" data-grade></div>
+        </div>`;
+
+      const form = elemento.querySelector('form');
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const campos = new FormData(form);
+        const notas = ['n1', 'n2', 'n3'].map((k) => campos.get(k)).filter((v) => v !== '').map(Number);
+        alunos.push({ nome: campos.get('nome').trim(), notas });
+        form.reset();
+        form.elements.nome.focus();
+        rodar(alunos);
+      });
+
+      elemento.addEventListener('click', (e) => {
+        const botao = e.target.closest('[data-acao]');
+        if (!botao) return;
+        if (botao.dataset.acao === 'tirar') alunos.splice(Number(botao.dataset.i), 1);
+        if (botao.dataset.acao === 'exemplo') alunos = structuredClone(EXEMPLO);
+        if (botao.dataset.acao === 'limpar') alunos = [];
+        rodar(alunos);
+      });
+
+      rodar(alunos);
+
+      return {
+        mostrar(saida) {
+          // Cada linha impressa é um aluno, na mesma ordem da lista que foi mandada.
+          const resultado = saida.split('\n')
+            .map((l) => l.trim().match(LINHA))
+            .filter(Boolean)
+            .map((m) => ({ nome: m[1], media: Number(m[2]), situacao: m[3].trim(), comentario: m[4] }));
+
+          const aprovados = resultado.filter((a) => a.situacao.startsWith('Aprovado')).length;
+          const mediaTurma = resultado.reduce((s, a) => s + a.media, 0) / (resultado.length || 1);
+          elemento.querySelector('[data-resumo]').textContent = resultado.length
+            ? `${resultado.length} aluno${resultado.length === 1 ? '' : 's'} · média da turma ${mediaTurma.toFixed(1)} · ${aprovados} aprovado${aprovados === 1 ? '' : 's'}`
+            : 'Turma vazia';
+
+          elemento.querySelector('[data-grade]').innerHTML = resultado.length
+            ? resultado.map((a, i) => `
+              <article class="aluno" style="--cor: ${corDaSituacao(a.situacao)}">
+                <div class="quem">
+                  <span class="avatar">${esc(a.nome.charAt(0).toUpperCase())}</span>${esc(a.nome)}
+                  <button type="button" class="btn-x" data-acao="tirar" data-i="${i}" title="Tirar ${esc(a.nome)} da turma">×</button>
+                </div>
+                <div class="media">${esc(a.media.toFixed(1))} <small>/ 10</small></div>
+                <div class="barra"><i style="width: ${Math.max(0, Math.min(100, a.media * 10))}%"></i></div>
+                <div class="situacao"><b>${esc(a.situacao)}</b> <span>${esc(a.comentario)}</span></div>
+              </article>`).join('')
+            : '<p class="vazio-msg">Nenhum aluno ainda. Lance as notas no formulário acima.</p>';
+        },
+      };
+    },
+  };
+})();

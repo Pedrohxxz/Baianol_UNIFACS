@@ -1,5 +1,10 @@
 // Programa 1: Boletim da UNIFACS
-// Mostra: cuidha, arrudeia, vei / opaí / oxente, mísera, disgraça, amostre, listas
+// Mostra: cuidha, arrudeia, vei / opaí / oxente, mísera, disgraça, amostre, listas, traga
+//
+// Os alunos vêm de entrada(...): pela linha de comando, ficam os de exemplo
+// lá embaixo; pela interface visual, vêm os que a pessoa lançou na tela.
+
+traga entrada de "./entrada.js";
 
 cuidha media(notas) {
   disgraça soma = 0;
@@ -21,11 +26,11 @@ cuidha situacao(m) {
   }
 }
 
-mísera alunos = [
+mísera alunos = entrada([
   { nome: "Pedro", notas: [8, 9.5, 7] },
   { nome: "Mainha", notas: [6, 5, 4.5] },
   { nome: "Lá ele", notas: [2, 3, 1] }
-];
+]);
 
 disgraça k = 0;
 arroche (k < alunos.length) {

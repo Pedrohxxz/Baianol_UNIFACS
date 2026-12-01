@@ -1,0 +1,86 @@
+// Programa 2: Um dia de busão com o SalvadorCard
+// Mostra: arroche, morreuai (break), sigacerto (continue), rebocado/aonde,
+//         mais (&&), vazio (null), vei / opaí / oxe, traga
+//
+// Regras simplificadas, só pro exemplo: toda passagem custa o mesmo, e quem
+// pagou uma passagem ganha UMA integração de graça se embarcar de novo em
+// até 2 horas. Se o saldo não der, a pessoa vai na paleta (a pé) e o dia acaba.
+//
+// O dia vem de entrada(...): pela linha de comando é o dia de exemplo abaixo;
+// pela interface visual, são as viagens que a pessoa vai fazendo na tela.
+
+traga entrada de "./entrada.js";
+
+mísera TARIFA = 5.6;
+mísera JANELA_INTEGRACAO = 120;  // minutos
+
+cuidha dinheiro(valor) {
+  arrudeia "R$ " + valor.toFixed(2).replace(".", ",");
+}
+
+// "07:25" -> 445 (minutos desde a meia-noite), pra dar pra fazer conta com hora
+cuidha minutos(hora) {
+  mísera partes = hora.split(":");
+  arrudeia Number(partes[0]) * 60 + Number(partes[1]);
+}
+
+mísera dados = entrada({
+  dono: "Pedro",
+  saldoInicial: 12,
+  dia: [
+    { hora: "06:50", tipo: "metrô", trecho: "Pirajá -> Campo da Pólvora" },
+    { hora: "07:25", tipo: "ônibus", trecho: "Campo da Pólvora -> Paralela" },
+    { hora: "12:10", tipo: "ônibus", trecho: "Paralela -> Barra" },
+    { hora: "13:00", tipo: "recarga", trecho: "Posto da Barra", valor: 10 },
+    { hora: "17:30", tipo: "ônibus", trecho: "Barra -> Rio Vermelho" },
+    { hora: "18:10", tipo: "ônibus", trecho: "Rio Vermelho -> Pituba" },
+    { hora: "22:40", tipo: "ônibus", trecho: "Pituba -> Pirajá" },
+    { hora: "23:30", tipo: "metrô", trecho: "Pirajá -> Lapa" }
+  ]
+});
+
+mísera dia = dados.dia;
+disgraça saldo = dados.saldoInicial;
+disgraça ultimaPaga = vazio;   // hora (em minutos) da última passagem paga
+disgraça integrou = aonde;     // já usou a integração dessa passagem?
+disgraça pagas = 0, integracoes = 0, gasto = 0;
+
+amostre("SalvadorCard de " + dados.dono + " | saldo inicial " + dinheiro(saldo));
+
+disgraça i = 0;
+arroche (i < dia.length) {
+  mísera v = dia[i];
+  i++;  // anda logo aqui em cima, senão o sigacerto ia repetir a mesma viagem pra sempre
+
+  vei (v.tipo === "recarga") {
+    saldo += v.valor;
+    amostre(v.hora + " | recarga | " + v.trecho + " | colocou " + dinheiro(v.valor) + " | saldo " + dinheiro(saldo));
+    sigacerto;
+  }
+
+  mísera agora = minutos(v.hora);
+  vei (ultimaPaga !== vazio mais agora - ultimaPaga <= JANELA_INTEGRACAO mais !integrou) {
+    integrou = rebocado;
+    integracoes++;
+    amostre(v.hora + " | " + v.tipo + " | " + v.trecho + " | integração, de graça | saldo " + dinheiro(saldo));
+    sigacerto;
+  }
+
+  vei (saldo < TARIFA) {
+    amostre(v.hora + " | " + v.tipo + " | " + v.trecho + " | saldo não deu, foi na paleta | saldo " + dinheiro(saldo));
+    morreuai;
+  }
+
+  saldo -= TARIFA;
+  gasto += TARIFA;
+  pagas++;
+  ultimaPaga = agora;
+  integrou = aonde;
+  amostre(v.hora + " | " + v.tipo + " | " + v.trecho + " | pagou " + dinheiro(TARIFA) + " | saldo " + dinheiro(saldo));
+}
+
+amostre("Resumo | " + pagas + " pagas | " + integracoes + " integrações | gastou " + dinheiro(gasto) + " | sobrou " + dinheiro(saldo));
+
+vei (saldo < TARIFA) amostre("Oxe, véi! Recarrega esse cartão antes de amanhã.");
+opaí (saldo < 2 * TARIFA) amostre("Só dá pra mais uma passagem, se avexe.");
+oxe amostre("Tá rebocado, o cartão tem saldo.");

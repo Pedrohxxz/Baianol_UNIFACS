@@ -151,9 +151,10 @@
   .link { background: none; border: 0; padding: 0; color: var(--azul); cursor: pointer; text-decoration: underline; white-space: nowrap; margin-left: auto; }
 
   /* ---------- abas ---------- */
-  .abas { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--borda); flex: none; overflow-x: auto; }
+  .abas { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--borda); flex: none; overflow-x: auto; scrollbar-width: none; }
+  .abas::-webkit-scrollbar { display: none; }
   .abas button {
-    background: none; border: 0; padding: 0 12px; height: 42px; cursor: pointer; color: var(--suave);
+    background: none; border: 0; padding: 0 10px; height: 42px; cursor: pointer; color: var(--suave);
     border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; font-size: 14px;
   }
   .abas button[aria-selected="true"] { color: var(--texto); border-bottom-color: var(--dende); font-weight: 600; }
@@ -204,6 +205,26 @@
   .barra { display: flex; gap: 8px; margin-bottom: 10px; }
   .barra .btn { height: 30px; font-size: 13px; }
 
+  /* peças comuns das telas interativas (interface/telas/) */
+  .tela-ui .form {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px;
+    border: 1px solid var(--borda); border-radius: 12px; background: var(--editor); margin-bottom: 16px;
+  }
+  .tela-ui label { display: grid; gap: 4px; font-size: 12px; color: var(--suave); }
+  .tela-ui input, .tela-ui select {
+    height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--borda);
+    background: var(--painel); color: var(--texto); font: inherit; font-size: 14px; min-width: 0;
+  }
+  .tela-ui input:focus, .tela-ui select:focus { outline: 2px solid color-mix(in srgb, var(--dende) 60%, transparent); outline-offset: 1px; }
+  .tela-ui .btn { height: 34px; font-size: 14px; }
+  .tela-ui .btn-x {
+    border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 16px; line-height: 1;
+    width: 26px; height: 26px; border-radius: 6px;
+  }
+  .tela-ui .btn-x:hover { background: var(--erro-fundo); color: var(--vermelho); }
+  .tela-ui .vazio-msg { text-align: center; padding: 24px 0; }
+  .tela-erro { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--erro-fundo); color: var(--vermelho); font-size: 13.5px; }
+
   @media (max-width: 900px) {
     body { display: block; }
     main { grid-template-columns: 1fr; padding: 0 12px 16px; }
@@ -253,6 +274,7 @@
 
   <section class="painel" aria-label="Resultado">
     <div class="abas" role="tablist" id="abas">
+      <button role="tab" data-aba="tela" aria-selected="false" hidden>Tela</button>
       <button role="tab" data-aba="saida" aria-selected="true">Saída</button>
       <button role="tab" data-aba="js" aria-selected="false">JavaScript</button>
       <button role="tab" data-aba="tokens" aria-selected="false">Tokens <span class="cont" id="cont-tokens"></span></button>
@@ -260,6 +282,7 @@
       <button role="tab" data-aba="lexemas" aria-selected="false">Lexemas</button>
     </div>
     <div class="conteudo" id="conteudo">
+      <div class="aba" id="aba-tela" hidden><div id="tela-aviso"></div><div id="tela-corpo"></div></div>
       <div class="aba" id="aba-saida"></div>
       <div class="aba" id="aba-js" hidden></div>
       <div class="aba" id="aba-tokens" hidden></div>
@@ -275,6 +298,7 @@
 // ============================================================================
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dinheiro = (n) => 'R$ ' + Number(n).toFixed(2).replace('.', ',');
 
 async function api(caminho, corpo) {
   const opcoes = corpo === undefined ? {} : {
@@ -310,7 +334,9 @@ arroche (vezes < 3) {
 
 const estado = {
   arquivos: [], atual: null, original: '', palavrasBaianas: new Set(), lexemas: {},
-  ultimo: null, rodando: false,
+  ultimo: null, rodando: false, pendente: false,
+  entrada: undefined,   // dados da tela interativa, mandados junto com o código
+  instancia: null,      // a tela interativa aberta agora (veja montarTela)
 };
 
 const ed = $('#fonte'), realce = $('#realce'), calha = $('#calha');
@@ -414,13 +440,19 @@ function abrir(nome) {
   // O textarea sempre usa "\n"; o arquivo pode vir com "\r\n" (Windows).
   estado.original = (arq ? arq.conteudo : NOVO_CONTEUDO).replace(/\r\n/g, '\n');
   estado.ultimo = null;
+  estado.entrada = undefined;
+  estado.instancia = null;
   ed.value = estado.original;
   ed.scrollTop = 0; ed.scrollLeft = 0;
   $('#arquivo').value = nome;
   $('#nome-arquivo').textContent = nome;
   $('#baixar').textContent = ehBaianon() ? 'Baixar .json' : 'Baixar .js';
+  // Programa com tela própria abre direto na aba Tela; os outros, na Saída.
+  $('[data-aba="tela"]').hidden = !telaAtual();
+  selecionarAba(telaAtual() ? 'tela' : 'saida');
   atualizarEditor();
-  rodar();
+  // A tela interativa dispara a primeira execução sozinha, já com os dados dela.
+  if (!montarTela()) rodar();
 }
 
 $('#arquivo').addEventListener('change', (e) => {
@@ -452,30 +484,38 @@ $('#baixar').addEventListener('click', () => {
 // ============================================================================
 // Rodar: manda pro servidor e desenha o resultado
 // ============================================================================
+// Manda o código do editor (e os dados da tela, se tiver) e desenha o resultado.
+// Se pedirem pra rodar enquanto outra execução ainda está no ar, guarda o pedido
+// e roda de novo no fim, já com os dados mais novos.
 async function rodar() {
-  if (estado.rodando || !estado.atual) return;
+  if (!estado.atual) return;
+  if (estado.rodando) { estado.pendente = true; return; }
   estado.rodando = true;
-  $('#rodar').disabled = true;
   $('#esteira').classList.add('carregando');
-  const fonte = ed.value;
-  const baianon = ehBaianon();
+  const arquivo = estado.atual, fonte = ed.value, baianon = ehBaianon();
+  let r;
   try {
-    estado.ultimo = await api(baianon ? '/api/baianon' : '/api/rodar', { fonte });
+    r = await api(baianon ? '/api/baianon' : '/api/rodar', baianon ? { fonte } : { fonte, entrada: estado.entrada });
   } catch (e) {
-    estado.ultimo = { erro: { fase: 'servidor', mensagem: `Oxe! Não consegui falar com o servidor (${e.message}). Ele ainda está rodando no terminal?` } };
+    r = { erro: { fase: 'servidor', mensagem: `Oxe! Não consegui falar com o servidor (${e.message}). Ele ainda está rodando no terminal?` } };
   }
-  estado.ultimo.fonte = fonte;
-  estado.ultimo.baianon = baianon;
+  r.fonte = fonte;
+  r.baianon = baianon;
   estado.rodando = false;
-  $('#rodar').disabled = false;
   $('#esteira').classList.remove('carregando');
-  renderizarTudo();
+  // Se a pessoa trocou de arquivo no meio do caminho, esse resultado já não serve.
+  if (arquivo === estado.atual) {
+    estado.ultimo = r;
+    renderizarTudo();
+  }
+  if (estado.pendente) { estado.pendente = false; rodar(); }
 }
 
 function renderizarTudo() {
   atualizarEditor();
   renderizarEsteira();
   renderizarErro();
+  renderizarTela();
   renderizarSaida();
   renderizarJS();
   renderizarTokens();
@@ -521,6 +561,62 @@ function renderizarErro() {
   caixa.innerHTML = `<b>Erro na ${NOME_FASE[erro.fase] || erro.fase}</b><code>${esc(erro.mensagem)}</code>`
     + (erro.linha ? `<button class="link" id="ir-erro">ir pra linha ${erro.linha}</button>` : '');
   if (erro.linha) $('#ir-erro').onclick = () => irPara(erro.linha, erro.coluna || 1, 1);
+}
+
+// ============================================================================
+// Telas: a interface interativa de cada exemplo (pasta interface/telas/)
+// ============================================================================
+// Cada tela é um JS feito à mão, com campos e botões. A cada ação, ela chama
+// ajuda.rodar(dados): a página manda o código do editor + os dados pro servidor,
+// o programa Baianol# roda de novo no Node.js, e a tela recebe o texto que ele
+// imprimiu em mostrar(saida). Toda a lógica continua no programa Baianol#.
+const telaAtual = () => window.TELAS && window.TELAS[estado.atual.replace(/\.\w+$/, '')];
+
+function carregarTela(nome) {
+  return new Promise((pronto) => {
+    const s = document.createElement('script');
+    s.src = `/telas/${encodeURIComponent(nome)}.js`;
+    s.onload = s.onerror = pronto;
+    document.head.appendChild(s);
+  });
+}
+
+// Monta a tela do arquivo aberto (se ele tiver uma). Cada vez ganha um <div>
+// novinho, pra não acumular os eventos da tela anterior.
+function montarTela() {
+  const tela = telaAtual();
+  const corpo = document.createElement('div');
+  corpo.className = 'tela-ui';
+  $('#tela-corpo').replaceChildren(corpo);
+  $('#tela-aviso').innerHTML = '';
+  if (!tela) return false;
+  const ajuda = {
+    esc, dinheiro,
+    rodar: (dados) => { estado.entrada = JSON.parse(JSON.stringify(dados)); rodar(); },
+  };
+  try {
+    estado.instancia = tela.montar(corpo, ajuda);
+    return true;
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}
+
+function renderizarTela() {
+  if (!estado.instancia) return;
+  const r = estado.ultimo;
+  const nome = estado.atual.replace(/\.\w+$/, '');
+  let aviso = `<p class="legenda">Tela de <code>interface/telas/${esc(nome)}.js</code>. A cada ação, o <code>${esc(estado.atual)}</code> roda de novo no Node.js com os dados daqui.</p>`;
+  if (r && !r.execucao) {
+    aviso += `<p class="tela-erro">O programa não rodou: erro na ${NOME_FASE[r.erro.fase] || r.erro.fase}. Veja a mensagem embaixo do editor.</p>`;
+  } else if (r && (r.execucao.codigo !== 0 || r.execucao.parado)) {
+    aviso += '<p class="tela-erro">O programa terminou com erro (veja a aba Saída). A tela mostra só o que ele chegou a imprimir.</p>';
+  }
+  $('#tela-aviso').innerHTML = aviso;
+  if (r && r.execucao) {
+    try { estado.instancia.mostrar(r.execucao.saida); } catch (e) { console.error(e); }
+  }
 }
 
 function renderizarSaida() {
@@ -627,12 +723,14 @@ function renderizarLexemas() {
 // ============================================================================
 // Abas
 // ============================================================================
+function selecionarAba(nome) {
+  document.querySelectorAll('#abas button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === nome)));
+  document.querySelectorAll('.aba').forEach((a) => { a.hidden = a.id !== `aba-${nome}`; });
+  $('#conteudo').scrollTop = 0;
+}
 $('#abas').addEventListener('click', (e) => {
   const botao = e.target.closest('button[data-aba]');
-  if (!botao) return;
-  document.querySelectorAll('#abas button').forEach((b) => b.setAttribute('aria-selected', String(b === botao)));
-  document.querySelectorAll('.aba').forEach((a) => { a.hidden = a.id !== `aba-${botao.dataset.aba}`; });
-  $('#conteudo').scrollTop = 0;
+  if (botao) selecionarAba(botao.dataset.aba);
 });
 
 // ============================================================================
@@ -651,6 +749,14 @@ Abra a interface com:  npm run interface</span></div>`;
   }
   $('#arquivo').innerHTML = estado.arquivos.map((a) => `<option value="${esc(a.nome)}">${esc(a.nome)}</option>`).join('')
     + `<option value="${NOVO_NOME}">+ programa novo</option>`;
+  // Carrega as telas dos exemplos que têm uma e junta o CSS delas na página.
+  await Promise.all(estado.arquivos.filter((a) => a.tela).map((a) => carregarTela(a.nome.replace(/\.\w+$/, ''))));
+  for (const tela of Object.values(window.TELAS || {})) {
+    if (!tela.estilo) continue;
+    const estilo = document.createElement('style');
+    estilo.textContent = tela.estilo;
+    document.head.appendChild(estilo);
+  }
   renderizarLexemas();
   const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl'));
   abrir(primeiro ? primeiro.nome : NOVO_NOME);

@@ -27,6 +27,20 @@ const cardapio = {
     }
   ]
 }; // veio de ./cardapio.bjson
+const entrada = require("./entrada.js");
+const dados = entrada({
+  cliente: "Pedro",
+  itens: [{
+    nome: "Acarajé",
+    qtd: 2
+  }, {
+    nome: "Guaraná",
+    qtd: 1
+  }, {
+    nome: "Moqueca",
+    qtd: 1
+  }]
+});
 function Pedido(cliente) {
   this.cliente = cliente;
   this.itens = [];
@@ -34,7 +48,7 @@ function Pedido(cliente) {
     let i = 0;
     while (i < cardapio.itens.length) {
       const item = cardapio.itens[i];
-      if (item.nome === nomeItem) {
+      if (item.nome.toLowerCase() === nomeItem.toLowerCase()) {
         this.itens.push({
           nome: item.nome,
           qtd: qtd,
@@ -61,10 +75,22 @@ console.log("Barraca:", cardapio.barraca, "-", cardapio.bairro);
 if (!cardapio.aberta) {
   console.log("Fechou, meu rei.");
 } else {
-  const pedido = new Pedido("Pedro");
-  pedido.adicionar("Acarajé", 2);
-  pedido.adicionar("Guaraná", 1);
-  pedido.adicionar("Moqueca", 1);
+  let c = 0;
+  while (c < cardapio.itens.length) {
+    const item = cardapio.itens[c];
+    let pimenta = "sem pimenta";
+    if (item.apimentado) {
+      pimenta = "apimentado";
+    }
+    console.log("Cardápio | " + item.nome + " | R$ " + item.preco + " | " + pimenta);
+    c++;
+  }
+  const pedido = new Pedido(dados.cliente);
+  let p = 0;
+  while (p < dados.itens.length) {
+    pedido.adicionar(dados.itens[p].nome, dados.itens[p].qtd);
+    p++;
+  }
   console.log("Pedido de " + pedido.cliente + ":");
   let i = 0;
   while (i < pedido.itens.length) {
