@@ -85,5 +85,5 @@ if (saldo < TARIFA) {
 } else if (saldo < 2 * TARIFA) {
   console.log("Só dá pra mais uma passagem, se avexe.");
 } else {
-  console.log("Tá rebocado, o cartão tem saldo.");
+  console.log("Topado, o cartão tem saldo.");
 }

@@ -18,18 +18,18 @@ cuidha media(notas) {
 
 cuidha situacao(m) {
   vei (m >= 7) {
-    arrudeia "Aprovado, tá rebocado!";
+    arrudeia "Aprovado, brocou sacana!";
   } opaí (m >= 4) {
-    arrudeia "Final... se assunte!";
+    arrudeia "Pegou recu, se ligue";
   } oxente {
-    arrudeia "Reprovado, aí fedeu";
+    arrudeia "Reprovado, barreou aí viu";
   }
 }
 
 mísera alunos = entrada([
   { nome: "Pedro", notas: [8, 9.5, 7] },
   { nome: "Mainha", notas: [6, 5, 4.5] },
-  { nome: "Lá ele", notas: [2, 3, 1] }
+  { nome: "Felipe", notas: [2, 3, 1] }
 ]);
 
 disgraça k = 0;

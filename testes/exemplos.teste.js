@@ -14,9 +14,9 @@ const ler = (nome) => fs.readFileSync(path.join(EXEMPLOS, nome), 'utf8');
 
 const ESPERADO = {
   '01-notas.bnl': [
-    'Pedro: média 8.2 -> Aprovado, tá rebocado!',
-    'Mainha: média 5.2 -> Final... se assunte!',
-    'Lá ele: média 2.0 -> Reprovado, aí fedeu',
+    'Pedro: média 8.2 -> Aprovado, brocou sacana!',
+    'Mainha: média 5.2 -> Pegou recu, se ligue',
+    'Felipe: média 2.0 -> Reprovado, barreou aí viu',
   ],
   '02-salvadorcard.bnl': [
     'SalvadorCard de Pedro | saldo inicial R$ 12,00',
@@ -61,7 +61,7 @@ module.exports = (teste) => {
   // Com dados vindos da tela interativa (exemplos/entrada.js).
   teste('01-notas com alunos da tela', () => {
     const saida = rodarBaianol(ler('01-notas.bnl'), { entrada: [{ nome: 'Painho', notas: [10, 9, 9.5] }] });
-    assert.strictEqual(saida.trim(), 'Painho: média 9.5 -> Aprovado, tá rebocado!');
+    assert.strictEqual(saida.trim(), 'Painho: média 9.5 -> Aprovado, brocou sacana!');
   });
   teste('02-salvadorcard com o dia da tela', () => {
     const entrada = { dono: 'Ana', saldoInicial: 5, dia: [{ hora: '08:00', tipo: 'ônibus', trecho: 'Lapa -> Barra' }] };

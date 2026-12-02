@@ -15,7 +15,7 @@
 //
 // Aqui a pessoa lança alunos e notas. Quem calcula a média e decide se o aluno
 // passou é o 01-notas.bnl (funções media e situacao); a tela só lê as linhas
-//   "Pedro: média 8.2 -> Aprovado, tá rebocado!"
+//   "Pedro: média 8.2 -> Aprovado, brocou sacana!"
 // e transforma cada uma num cartão.
 
 (function () {
@@ -25,12 +25,15 @@
   const EXEMPLO = [
     { nome: 'Pedro', notas: [8, 9.5, 7] },
     { nome: 'Mainha', notas: [6, 5, 4.5] },
-    { nome: 'Lá ele', notas: [2, 3, 1] },
+    { nome: 'Felipe', notas: [2, 3, 1] },
   ];
 
-  const corDaSituacao = (s) => s.startsWith('Aprovado') ? 'var(--verde)'
-    : s.startsWith('Final') ? 'var(--dende)'
-    : 'var(--vermelho)';
+  // Classifica pela primeira palavra que o programa imprimiu: "Aprovado..." e
+  // "Reprovado..." são os extremos; qualquer outra coisa ("Pegou recu",
+  // "Final"...) é o meio-termo. Assim a tela não quebra se a equipe mudar o
+  // texto das situações no 01-notas.bnl.
+  const tipoDaSituacao = (s) => (/^aprovad/i.test(s) ? 'aprovado' : /^reprovad/i.test(s) ? 'reprovado' : 'meio');
+  const corDaSituacao = (s) => ({ aprovado: 'var(--verde)', meio: 'var(--dende)', reprovado: 'var(--vermelho)' })[tipoDaSituacao(s)];
 
   window.TELAS = window.TELAS || {};
   window.TELAS['01-notas'] = {
@@ -118,7 +121,7 @@
         }
         if (botao.dataset.acao === 'exemplo') {
           alunos = structuredClone(EXEMPLO);
-          falar('parada', ['Voltou a turma de exemplo: Pedro, Mainha e Lá ele.']);
+          falar('parada', ['Voltou a turma de exemplo: Pedro, Mainha e Felipe.']);
         }
         if (botao.dataset.acao === 'limpar') {
           alunos = [];
@@ -144,12 +147,12 @@
           if (novo) {
             const vars = { nome: novo.nome, m: novo.media.toFixed(1).replace('.', ',') };
             if (novo.media >= 10) falar('ok', ['Média 10?! {nome} é pra quadro de honra, meu rei!'], vars, { fitinhas: true });
-            else if (novo.situacao.startsWith('Aprovado')) falar('ok', ['Passou, {nome}! Média {m}, tá rebocado!', 'Brocou, {nome}! {m} de média, pode comemorar.'], vars, { fitinhas: true });
-            else if (novo.situacao.startsWith('Final')) falar('pensando', ['Vixe, {nome} vai pra final com {m}... se assunte!', '{nome} ficou com {m}. Final! Bora estudar, visse?'], vars);
-            else falar('erro', ['Aí fedeu pra {nome}: média {m}. Semestre que vem tem mais!', 'Lá ele! {nome} ficou com {m}. Força, que dá pra recuperar.'], vars, { treme: false, some: true });
+            else if (tipoDaSituacao(novo.situacao) === 'aprovado') falar('ok', ['Passou, {nome}! Média {m}, brocou!', 'Brocou, {nome}! {m} de média, pode comemorar.'], vars, { fitinhas: true });
+            else if (tipoDaSituacao(novo.situacao) === 'meio') falar('pensando', ['Vixe, {nome} pegou recu com {m}... se ligue!', '{nome} ficou com {m}. Recuperação! Bora estudar, visse?'], vars);
+            else falar('erro', ['Barreou pra {nome}: média {m}. Semestre que vem tem mais!', 'Lá ele! {nome} ficou com {m}. Força, que dá pra recuperar.'], vars, { treme: false, some: true });
           }
 
-          const aprovados = resultado.filter((a) => a.situacao.startsWith('Aprovado')).length;
+          const aprovados = resultado.filter((a) => tipoDaSituacao(a.situacao) === 'aprovado').length;
           const mediaTurma = resultado.reduce((s, a) => s + a.media, 0) / (resultado.length || 1);
           elemento.querySelector('[data-resumo]').textContent = resultado.length
             ? `${resultado.length} aluno${resultado.length === 1 ? '' : 's'} · média da turma ${mediaTurma.toFixed(1)} · ${aprovados} aprovado${aprovados === 1 ? '' : 's'}`

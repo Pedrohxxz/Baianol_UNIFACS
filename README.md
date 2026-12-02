@@ -134,11 +134,11 @@ e o transpilador embute o JSON convertido no `.js` gerado.
 ```
 cuidha situacao(m) {
   vei (m >= 7) {
-    arrudeia "Aprovado, tá rebocado!";
+    arrudeia "Aprovado, brocou sacana!";
   } opaí (m >= 4) {
-    arrudeia "Final... se assunte!";
+    arrudeia "Pegou recu, se ligue";
   } oxente {
-    arrudeia "Reprovado, aí fedeu";
+    arrudeia "Reprovado, barreou aí viu";
   }
 }
 amostre(situacao(8));
@@ -149,11 +149,11 @@ vira
 ```js
 function situacao(m) {
   if (m >= 7) {
-    return "Aprovado, tá rebocado!";
+    return "Aprovado, brocou sacana!";
   } else if (m >= 4) {
-    return "Final... se assunte!";
+    return "Pegou recu, se ligue";
   } else {
-    return "Reprovado, aí fedeu";
+    return "Reprovado, barreou aí viu";
   }
 }
 console.log(situacao(8));

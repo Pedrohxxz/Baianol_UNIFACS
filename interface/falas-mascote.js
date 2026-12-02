@@ -35,7 +35,7 @@
     ok: ['Tá rebocado! Rodou que foi uma beleza.', 'Brocou, meu rei! Rodou de primeira.', 'Ó paí, ó! Funcionou direitinho.', 'Massa, véi! Tudo nos conformes.', 'Arretado! Pode botar pra rodar no Carnaval.'],
     okSemSaida: ['Rodou, mas não amostrou nada. Cadê o amostre, véi?', 'Tudo certo, mas o programa ficou caladinho. Bota um amostre aí!'],
     okBaianon: ['O BaiaNON virou JSON direitinho. Tá rebocado!', 'JSON com sotaque convertido! Nenhuma chave fora do lugar.'],
-    consertou: ['Agora sim! Consertou, tá rebocado.', 'Ê, conseguiu! Sabia que tu ia conseguir, meu rei.', 'Pronto, resolvido. Pode seguir, painho!'],
+    consertou: ['Agora sim! Consertou, brocou meu nego.', 'Ê, conseguiu! Sabia que tu ia conseguir, meu rei.', 'Pronto, resolvido. Pode seguir, painho!'],
     consertouSofrido: ['Ufa! Depois de {n} tentativas, brocou! Merece um acarajé.', 'Foram {n} erros, mas tu não desistiu. Tá rebocado!'],
     muitosErros: ['Calma, painho, respira... Bebe uma água de coco e tenta de novo.', 'Tá barril, né? Lê a mensagem com calma que a gente resolve junto.', 'Vixe, de novo! Mas ó: o erro tá dizendo exatamente onde olhar.'],
     cutucar: [

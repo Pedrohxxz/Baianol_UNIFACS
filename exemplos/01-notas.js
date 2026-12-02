@@ -10,11 +10,11 @@ function media(notas) {
 }
 function situacao(m) {
   if (m >= 7) {
-    return "Aprovado, tá rebocado!";
+    return "Aprovado, brocou sacana!";
   } else if (m >= 4) {
-    return "Final... se assunte!";
+    return "Pegou recu, se ligue";
   } else {
-    return "Reprovado, aí fedeu";
+    return "Reprovado, barreou aí viu";
   }
 }
 const alunos = entrada([{
@@ -24,7 +24,7 @@ const alunos = entrada([{
   nome: "Mainha",
   notas: [6, 5, 4.5]
 }, {
-  nome: "Lá ele",
+  nome: "Felipe",
   notas: [2, 3, 1]
 }]);
 let k = 0;

@@ -83,4 +83,4 @@ amostre("Resumo | " + pagas + " pagas | " + integracoes + " integrações | gast
 
 vei (saldo < TARIFA) amostre("Oxe, véi! Recarrega esse cartão antes de amanhã.");
 opaí (saldo < 2 * TARIFA) amostre("Só dá pra mais uma passagem, se avexe.");
-oxe amostre("Tá rebocado, o cartão tem saldo.");
+oxe amostre("Topado, o cartão tem saldo.");
