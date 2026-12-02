@@ -23,6 +23,7 @@
 // achar um nome, procura do escopo atual pra fora, até chegar no global.
 
 const { ErroBaiano } = require('./lexer');
+const { maisParecida, PALAVRAS_BAIANAS } = require('./parecido');   // o "você quis dizer...?"
 
 // Nomes que todo programa Node.js já tem sem declarar nada.
 const DO_MODULO = new Set(['require', 'module', 'exports', '__dirname', '__filename']);
@@ -34,20 +35,6 @@ const GLOBAIS_COMUNS = ['Math', 'JSON', 'Number', 'String', 'Object', 'Array', '
 // Como cada tipo de declaração se escreve em Baianol# (pras mensagens).
 const PALAVRA = { const: 'mísera', let: 'disgraça', funcao: 'cuidha', import: 'traga', param: 'parâmetro' };
 
-// Distância de edição: quantas letras trocar, pôr, tirar ou inverter de lugar
-// pra ir de uma palavra na outra ("nmoe" -> "nome" é 1). Serve pro
-// "você quis dizer...?". (Algoritmo de Damerau-Levenshtein, versão simples.)
-function distancia(a, b) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
-    }
-  }
-  return d[a.length][b.length];
-}
 
 function verificar(ast) {
   let escopo = null;
@@ -94,16 +81,12 @@ function verificar(ast) {
 
   // O nome visível mais parecido com o que foi digitado (ou null). Além dos
   // nomes do programa, entram os globais mais usados ("Mat" -> "Math").
+  // A ordem decide o empate: primeiro os nomes do programa, depois os globais
+  // e por último as palavras baianas ("amostr" -> "amostre", "morreuia" -> "morreuai").
   function parecido(nome) {
-    const vistos = new Set(GLOBAIS_COMUNS);
+    const vistos = new Set();
     for (let e = escopo; e; e = e.pai) for (const n of e.nomes.keys()) vistos.add(n);
-    const limite = Math.max(1, Math.floor(nome.length / 3));
-    let melhor = null;
-    for (const n of vistos) {
-      const d = distancia(n.toLowerCase(), nome.toLowerCase());
-      if (d <= limite && (!melhor || d < melhor.d)) melhor = { n, d };
-    }
-    return melhor && melhor.n;
+    return maisParecida(nome, [...vistos, ...GLOBAIS_COMUNS, ...PALAVRAS_BAIANAS]);
   }
 
   // Um nome sendo USADO (lido ou escrito). Devolve como ele foi declarado.

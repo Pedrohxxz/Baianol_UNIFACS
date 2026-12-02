@@ -74,7 +74,7 @@ Todo erro no programa sai em baianês, começando com `Oxe!`, e aponta a linha e
 | Fase | Exemplos do que ela pega | Exemplo de mensagem |
 |---|---|---|
 | Léxica | caractere que não existe, string ou comentário sem fechar, escape inválido, número mal escrito, recursos do JS que o Baianol# não tem (`=>`, `?:`, crase) | `Oxe! Que isso assim? Caractere desconhecido '“' (U+201C). Essa é a aspa curva de editor de texto (Word). Use aspas retas` |
-| Sintática | `;` faltando, `(`/`{`/`[` sem fechar, condição sem parênteses, `oxente` sem `vei`, palavra reservada do JS ou do Baianol# usada como nome | `Oxe! Faltou ';' no fim da linha, depois de '1' (linha 1, coluna 15)` |
+| Sintática | `;` faltando, `(`/`{`/`[` sem fechar, condição sem parênteses, `oxente` sem `vei`, palavra reservada do JS ou do Baianol# usada como nome, palavra do Baianol# escrita errado (`trag` → "Você quis dizer 'traga'?") | `Oxe! Faltou ';' no fim da linha, depois de '1' (linha 1, coluna 15)` |
 | Semântica | nome não declarado (com sugestão do nome parecido), nome declarado duas vezes, uso antes da declaração, `mísera` recebendo valor novo, `morreuai`/`sigacerto` fora do `arroche`, `arrudeia` fora da `cuidha`, `=` no lugar de `===` na condição | `Oxe! 'nmoe' não foi declarado. Você quis dizer 'nome'? (linha 2, coluna 9)` |
 | Geração | arquivo do `traga` que não existe, erro dentro do `.bjson` importado | `Oxe! O arquivo './x.bjson' do traga não existe (...)` |
 | Execução | o JavaScript gerado quebrou rodando no Node | `Oxe! O programa quebrou rodando na linha 3 de prog.bnl: TypeError: ...` |

@@ -18,6 +18,7 @@
 
 const { ErroBaiano } = require('./lexer');
 const { PALAVRAS_RESERVADAS } = require('./lexemas');
+const { palavraBaianaParecida } = require('./parecido');
 
 // Nomes amigáveis pra usar nas mensagens de erro. Em vez de "Esperava IF",
 // a gente diz "Esperava vei", que o programador entende na hora.
@@ -212,9 +213,38 @@ class Parser {
     }
     // Se não é nenhum dos acima, só pode ser uma expressão como comando
     // (uma chamada de função, uma atribuição...), que termina com ";".
+    this.checarPalavraErrada(t);
     const expr = this.expressao();
+    // "vie (x > 1) { ... }" parece uma chamada de função seguida de bloco,
+    // mas é um "vei" escrito errado.
+    if (this.ver('{') && expr.tipo === 'Chamada' && expr.callee.tipo === 'Ident') {
+      const sugestao = palavraBaianaParecida(expr.callee.nome);
+      if (sugestao) this.palavraErrada(expr.callee.nome, sugestao, expr.callee);
+    }
     this.exigir(';');
     return { tipo: 'ComandoExpr', expr };
+  }
+
+  // Um comando que começa com um nome seguido de outro nome, número, texto ou
+  // "{" ("trag entrada de...", "cuidah f() {", "oxent {") nunca é válido.
+  // Quase sempre é uma palavra do Baianol# escrita errado: aí o erro já diz
+  // qual era, em vez do "Esperava ';'" que confundiria.
+  checarPalavraErrada(t) {
+    const prox = this.tokens[this.pos + 1];
+    if (t.tipo !== 'IDENT' || !prox || prox.linha !== t.linha) return;
+    if (!['IDENT', 'NUMERO', 'STRING', '{'].includes(prox.tipo)) return;
+    this.checarNome(t);   // "return 1;": a dica da palavra do JavaScript vem primeiro
+    const sugestao = palavraBaianaParecida(t.valor);
+    if (sugestao) this.palavraErrada(t.valor, sugestao, t);
+    if (prox.tipo !== '{') {
+      throw new ErroBaiano(
+        `Dois valores colados, '${t.valor}' e '${prox.valor}', sem nada entre eles. Faltou um operador, uma vírgula ou um ';'?`,
+        prox.linha, prox.coluna);
+    }
+  }
+
+  palavraErrada(escrito, sugestao, pos) {
+    throw new ErroBaiano(`'${escrito}' não é palavra do Baianol#. Você quis dizer '${sugestao}'?`, pos.linha, pos.coluna);
   }
 
   // Block ::= "{" ( SourceElement )* "}"

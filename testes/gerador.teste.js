@@ -26,6 +26,7 @@ const PROGRAMAS = [
   { nome: 'globais do Node (Math, JSON, Number)', fonte: 'amostre(Math.max(1, 2), JSON.stringify([1]), Number("3"));', saida: '2 [1] 3' },
   { nome: 'escapes em strings', fonte: 'amostre("a\\tb\\u00e9\\x41", \'d\\\'e\');', saida: 'a\tbéA d\'e' },
   { nome: 'acento separado (NFD) vira palavra reservada', fonte: 'mísera x = 1;\namostre(x);', saida: '1' },
+  { nome: 'nome parecido com palavra reservada não dá alarme falso', fonte: 'disgraça vez = 1, trago = 2, veia = 3;\nvez = vez + trago;\namostre(vez, veia);', saida: '3 3' },
   { nome: 'arquivo com CRLF e BOM', fonte: '﻿disgraça x = 1;\r\namostre(x);\r\n', saida: '1' },
 ];
 

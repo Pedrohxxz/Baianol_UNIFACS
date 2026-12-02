@@ -73,6 +73,8 @@
     { re: /reservada do JavaScript.*se escreve '([^']+)'/, falas: ["Aqui é baianês, meu rei! No lugar de '{nome}' escreve '{sugestao}'.", "Tá falando JavaScript comigo, véi? '{nome}' aqui é '{sugestao}'."] },
     { re: /reservada do JavaScript/, falas: ["'{nome}' é palavra do JavaScript, não pode ser nome aqui não."] },
     { re: /reservada do Baianol#/, falas: ["'{nome}' é palavra nossa, véi! Não pode ser nome de variável."] },
+    { re: /não é palavra do Baianol#/, falas: ["Ô xente, '{nome}' não é palavra nossa! Tu quis dizer '{sugestao}'?", "Escreveu '{nome}'? Acho que era '{sugestao}', meu rei."] },
+    { re: /Dois valores colados/, falas: ["'{nome}' e o outro tão colados, véi. Faltou alguma coisa no meio."] },
     { re: /Você quis dizer '([^']+)'/, falas: ["Quem é '{nome}'? Tu quis dizer '{sugestao}', foi?", "'{nome}'? Acho que tu quis escrever '{sugestao}', meu rei."] },
     { re: /não foi declarado/, falas: ["Quem é '{nome}', meu rei? Ninguém apresentou ele não. Declara com disgraça ou mísera."] },
     { re: /Parâmetro '[^']+' repetido/, falas: ["Dois parâmetros '{nome}' na mesma cuidha? Escolhe outro nome, véi."] },
