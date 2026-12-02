@@ -61,6 +61,9 @@ const CASOS = [
   // ---------------- análise semântica ----------------
   { nome: 'nome não declarado', fonte: 'amostre(ninguem);', fase: 'semantico', contem: "'ninguem' não foi declarado", coluna: 9 },
   { nome: 'erro de digitação sugere o nome certo', fonte: 'disgraça nome = "a";\namostre(nmoe);', fase: 'semantico', contem: "Você quis dizer 'nome'?", linha: 2, coluna: 9 },
+  { nome: 'sugestão vale pra nome de fora da função', fonte: 'mísera cardapio = 1;\ncuidha f() { arrudeia cardapo; }', fase: 'semantico', contem: "Você quis dizer 'cardapio'?" },
+  { nome: 'sugestão vale pra global do Node', fonte: 'amostre(Mat.max(1, 2));', fase: 'semantico', contem: "Você quis dizer 'Math'?" },
+  { nome: 'sem nada parecido, sugere declarar', fonte: 'disgraça nome = 1;\namostre(xyz);', fase: 'semantico', contem: "Faltou declarar com 'disgraça' ou 'mísera'?" },
   { nome: 'atribuir sem declarar', fonte: 'total = 1;', fase: 'semantico', contem: "'total' não foi declarado" },
   { nome: 'declarado duas vezes', fonte: 'mísera x = 1;\ndisgraça x = 2;', fase: 'semantico', contem: 'já foi declarado neste mesmo bloco (mísera, linha 1)', linha: 2, coluna: 10 },
   { nome: 'função com nome repetido', fonte: 'cuidha f() {}\ncuidha f() {}', fase: 'semantico', contem: "'f' já foi declarado" },

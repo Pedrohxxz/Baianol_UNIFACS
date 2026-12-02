@@ -27,6 +27,9 @@ const { ErroBaiano } = require('./lexer');
 // Nomes que todo programa Node.js já tem sem declarar nada.
 const DO_MODULO = new Set(['require', 'module', 'exports', '__dirname', '__filename']);
 const ehGlobal = (nome) => DO_MODULO.has(nome) || nome in globalThis;
+// Globais que um programa Baianol# costuma usar: candidatos pro "você quis dizer".
+const GLOBAIS_COMUNS = ['Math', 'JSON', 'Number', 'String', 'Object', 'Array', 'Date', 'console',
+  'parseInt', 'parseFloat', 'isNaN', 'setTimeout', 'setInterval', 'require', 'process'];
 
 // Como cada tipo de declaração se escreve em Baianol# (pras mensagens).
 const PALAVRA = { const: 'mísera', let: 'disgraça', funcao: 'cuidha', import: 'traga', param: 'parâmetro' };
@@ -89,9 +92,10 @@ function verificar(ast) {
     return null;
   }
 
-  // O nome visível mais parecido com o que foi digitado (ou null).
+  // O nome visível mais parecido com o que foi digitado (ou null). Além dos
+  // nomes do programa, entram os globais mais usados ("Mat" -> "Math").
   function parecido(nome) {
-    const vistos = new Set();
+    const vistos = new Set(GLOBAIS_COMUNS);
     for (let e = escopo; e; e = e.pai) for (const n of e.nomes.keys()) vistos.add(n);
     const limite = Math.max(1, Math.floor(nome.length / 3));
     let melhor = null;
