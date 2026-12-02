@@ -65,6 +65,25 @@
   .btn.pri { background: var(--dende); border-color: var(--dende); color: #fff; font-weight: 600; }
   .btn.pri:hover:not(:disabled) { filter: brightness(1.07); border-color: var(--dende); }
   .btn kbd { font-size: 11px; opacity: .8; margin-left: 4px; font-weight: 400; }
+  .btn.perigo:hover:not(:disabled) { border-color: var(--vermelho); color: var(--vermelho); }
+
+  /* ---------- janela de programa novo ---------- */
+  .janela {
+    width: min(420px, calc(100vw - 32px)); padding: 20px 22px; border-radius: 12px;
+    border: 1px solid var(--borda); background: var(--painel); color: var(--texto);
+  }
+  .janela::backdrop { background: rgba(0, 0, 0, .55); }
+  .janela h2 { margin: 0 0 4px; font-size: 18px; }
+  .janela p { margin: 0 0 14px; color: var(--suave); font-size: 13.5px; }
+  .janela .campo { display: flex; align-items: center; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+  .janela .campo:focus-within { border-color: var(--dende); }
+  .janela input {
+    flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 0; outline: 0;
+    background: transparent; color: var(--texto); font: inherit; font-family: var(--mono);
+  }
+  .janela .ext { padding: 0 10px; color: var(--suave); font-family: var(--mono); }
+  .janela .erro-nome { min-height: 18px; margin: 6px 0 0; color: var(--vermelho); font-size: 13px; }
+  .janela .botoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
   /* ---------- esteira (as fases do compilador) ---------- */
   .esteira {
@@ -263,11 +282,30 @@
   </div>
   <div class="acoes">
     <label class="seletor">Programa <select id="arquivo" aria-label="Programa"></select></label>
+    <button class="btn" id="salvar" title="Grava o programa em meus-programas/ (Ctrl+S)" hidden>Salvar</button>
+    <button class="btn" id="apagar" title="Apaga o programa de meus-programas/" hidden>Apagar</button>
     <button class="btn" id="restaurar" title="Volta ao conteúdo original do arquivo">Restaurar</button>
     <button class="btn" id="baixar" disabled>Baixar .js</button>
     <button class="btn pri" id="rodar">▶ Rodar <kbd>Ctrl+Enter</kbd></button>
   </div>
 </header>
+
+<!-- Janela do "+ Novo programa": pede o nome e cria o arquivo em meus-programas/ -->
+<dialog class="janela" id="janela-novo">
+  <form method="dialog" id="form-novo">
+    <h2>Novo programa</h2>
+    <p>Ele vira um arquivo na pasta <code>meus-programas/</code> e aparece na lista de programas.</p>
+    <label class="campo">
+      <input id="nome-novo" autocomplete="off" spellcheck="false" maxlength="40" placeholder="meu-programa" aria-label="Nome do programa">
+      <span class="ext">.bnl</span>
+    </label>
+    <p class="erro-nome" id="erro-nome" role="alert"></p>
+    <div class="botoes">
+      <button type="button" class="btn" id="cancelar-novo">Cancelar</button>
+      <button type="submit" class="btn pri">Criar</button>
+    </div>
+  </form>
+</dialog>
 
 <ol class="esteira" id="esteira" aria-label="Fases do transpilador"></ol>
 
@@ -345,8 +383,11 @@ const NOME_FASE = {
   lexico: 'análise léxica', sintatico: 'análise sintática', semantico: 'análise semântica',
   gerador: 'geração de código', baianon: 'análise do BaiaNON', servidor: 'comunicação com o servidor',
 };
-const NOVO_NOME = 'novo.bnl';
-const NOVO_CONTEUDO = `// Programa novo em Baianol#
+// Valores do seletor de programa: "ex:01-notas.bnl" é um exemplo,
+// "meu:teste.bnl" é um programa da pessoa e NOVO abre a janela de criar.
+const NOVO = '+novo';
+const NOME_PROGRAMA = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}$/u;   // igual ao do servidor, sem o .bnl
+const conteudoNovo = (nome) => `// ${nome}: programa novo em Baianol#
 mísera nome = "meu rei";
 disgraça vezes = 0;
 
@@ -357,7 +398,11 @@ arroche (vezes < 3) {
 `;
 
 const estado = {
-  arquivos: [], atual: null, original: '', palavrasBaianas: new Set(), lexemas: {},
+  arquivos: [],         // os exemplos (pasta exemplos/)
+  meus: [],             // os programas da pessoa (pasta meus-programas/)
+  chave: null,          // o valor do seletor do arquivo aberto ("ex:..." ou "meu:...")
+  meu: false,           // o arquivo aberto é da pessoa? (aí dá pra salvar e apagar)
+  atual: null, original: '', palavrasBaianas: new Set(), lexemas: {},
   ultimo: null, rodando: false, pendente: false,
   entrada: undefined,   // dados da tela interativa, mandados junto com o código
   instancia: null,      // a tela interativa aberta agora (veja montarTela)
@@ -423,6 +468,7 @@ function atualizarEditor() {
   calha.innerHTML = linhas.map((_, i) => `<div${i + 1 === erro ? ' class="erro"' : ''}>${i + 1}</div>`).join('');
   sincronizarRolagem();
   $('#tag-editado').hidden = ed.value === estado.original;
+  $('#salvar').disabled = ed.value === estado.original;
   const r = estado.ultimo;
   $('#esteira').classList.toggle('desatualizada', !!r && r.fonte !== ed.value);
 }
@@ -465,6 +511,8 @@ window.addEventListener('beforeunload', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar('manual'); }
+  // Ctrl+S salva o programa da pessoa (e não deixa o navegador abrir o "Salvar página").
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(); }
 });
 
 // ============================================================================
@@ -472,19 +520,39 @@ document.addEventListener('keydown', (e) => {
 // ============================================================================
 const ehBaianon = () => estado.atual.endsWith('.bjson');
 
-function abrir(nome) {
-  const arq = estado.arquivos.find((a) => a.nome === nome);
+// Monta o seletor: os exemplos, os programas da pessoa e o "+ Novo programa".
+function montarSeletor() {
+  const opcao = (chave, nome) => `<option value="${esc(chave)}">${esc(nome)}</option>`;
+  let html = `<optgroup label="Exemplos">${estado.arquivos.map((a) => opcao('ex:' + a.nome, a.nome)).join('')}</optgroup>`;
+  if (estado.meus.length) html += `<optgroup label="Meus programas">${estado.meus.map((a) => opcao('meu:' + a.nome, a.nome)).join('')}</optgroup>`;
+  html += `<option value="${NOVO}">+ Novo programa...</option>`;
+  $('#arquivo').innerHTML = html;
+  if (estado.chave) $('#arquivo').value = estado.chave;
+}
+
+// Abre um arquivo pela chave do seletor ("ex:nome" ou "meu:nome").
+function abrir(chave) {
+  const meu = chave.startsWith('meu:');
+  const nome = chave.slice(chave.indexOf(':') + 1);
+  const arq = (meu ? estado.meus : estado.arquivos).find((a) => a.nome === nome);
+  if (!arq) return;
+  estado.chave = chave;
+  estado.meu = meu;
   estado.atual = nome;
   // O textarea sempre usa "\n"; o arquivo pode vir com "\r\n" (Windows).
-  estado.original = (arq ? arq.conteudo : NOVO_CONTEUDO).replace(/\r\n/g, '\n');
+  estado.original = arq.conteudo.replace(/\r\n/g, '\n');
   estado.ultimo = null;
   estado.entrada = undefined;
   estado.instancia = null;
   ed.value = estado.original;
   ed.scrollTop = 0; ed.scrollLeft = 0;
-  $('#arquivo').value = nome;
-  $('#nome-arquivo').textContent = nome;
+  $('#arquivo').value = chave;
+  $('#nome-arquivo').textContent = meu ? `meus-programas/${nome}` : nome;
   $('#baixar').textContent = ehBaianon() ? 'Baixar .json' : 'Baixar .js';
+  // Programa da pessoa salva e apaga; exemplo só restaura.
+  $('#salvar').hidden = !meu;
+  $('#apagar').hidden = !meu;
+  $('#restaurar').title = meu ? 'Volta ao que foi salvo por último' : 'Volta ao conteúdo original do exemplo';
   // Programa com tela própria abre direto na aba Tela; os outros, na Saída.
   $('[data-aba="tela"]').hidden = !telaAtual();
   selecionarAba(telaAtual() ? 'tela' : 'saida');
@@ -495,11 +563,94 @@ function abrir(nome) {
 }
 
 $('#arquivo').addEventListener('change', (e) => {
-  if (ed.value !== estado.original && !confirm('Descartar o que você editou?')) {
-    e.target.value = estado.atual;
+  const escolhido = e.target.value;
+  e.target.value = estado.chave;   // só muda de verdade quando abrir()
+  if (escolhido === NOVO) return pedirNomeNovo();
+  if (ed.value !== estado.original && !confirm('Descartar o que você editou?')) return;
+  abrir(escolhido);
+});
+
+// ---- "+ Novo programa": pede o nome numa janelinha e cria o arquivo ----
+const janela = $('#janela-novo'), campoNome = $('#nome-novo'), erroNome = $('#erro-nome');
+
+function pedirNomeNovo() {
+  campoNome.value = '';
+  erroNome.textContent = '';
+  janela.showModal();
+  campoNome.focus();
+}
+
+$('#cancelar-novo').addEventListener('click', () => janela.close());
+campoNome.addEventListener('input', () => { erroNome.textContent = ''; });
+
+$('#form-novo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  // "meu programa" vira "meu-programa": espaço não pode em nome de arquivo aqui.
+  const base = campoNome.value.trim().replace(/\.bnl$/i, '').replace(/\s+/g, '-').normalize('NFC');
+  if (!base) { erroNome.textContent = 'Dê um nome pro programa.'; return; }
+  if (!NOME_PROGRAMA.test(base)) {
+    erroNome.textContent = 'Use só letras, números, - ou _, com até 40 caracteres.';
     return;
   }
-  abrir(e.target.value);
+  const nome = base + '.bnl';
+  if (estado.meus.some((a) => a.nome.toLowerCase() === nome.toLowerCase())) {
+    erroNome.textContent = 'Já tem um programa com esse nome.';
+    return;
+  }
+  if (ed.value !== estado.original && !confirm('Descartar o que você editou?')) return;
+  const conteudo = conteudoNovo(nome);
+  try {
+    await api('/api/programas/salvar', { nome, fonte: conteudo, novo: true });
+  } catch (err) {
+    erroNome.textContent = err.message;
+    return;
+  }
+  janela.close();
+  estado.meus.push({ nome, conteudo });
+  estado.meus.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  estado.chave = 'meu:' + nome;
+  montarSeletor();
+  estado.mascoteJaFalou = true;
+  abrir(estado.chave);
+  if (window.Mascote) Mascote.reagir('criou', { arquivo: nome });
+});
+
+// ---- Salvar (botão ou Ctrl+S) e apagar: só pros programas da pessoa ----
+async function salvar() {
+  if (!estado.meu || ed.value === estado.original) return;
+  const nome = estado.atual, fonte = ed.value;
+  try {
+    await api('/api/programas/salvar', { nome, fonte });
+  } catch (err) {
+    alert(`Não consegui salvar: ${err.message}`);
+    return;
+  }
+  const arq = estado.meus.find((a) => a.nome === nome);
+  if (arq) arq.conteudo = fonte;
+  if (estado.atual === nome) estado.original = fonte;
+  atualizarEditor();
+  if (window.Mascote) Mascote.reagir('salvou', { arquivo: nome });
+}
+
+$('#salvar').addEventListener('click', salvar);
+
+$('#apagar').addEventListener('click', async () => {
+  if (!estado.meu) return;
+  const nome = estado.atual;
+  if (!confirm(`Apagar o ${nome} de vez? O arquivo sai da pasta meus-programas/ e não dá pra desfazer.`)) return;
+  try {
+    await api('/api/programas/apagar', { nome });
+  } catch (err) {
+    alert(`Não consegui apagar: ${err.message}`);
+    return;
+  }
+  estado.meus = estado.meus.filter((a) => a.nome !== nome);
+  estado.original = ed.value;   // pra não perguntar "descartar?" de um arquivo que nem existe mais
+  estado.chave = 'ex:' + estado.arquivos[0].nome;
+  montarSeletor();
+  estado.mascoteJaFalou = true;
+  abrir(estado.chave);
+  if (window.Mascote) Mascote.reagir('apagou', { arquivo: nome });
 });
 
 $('#rodar').addEventListener('click', () => rodar('manual'));
@@ -573,6 +724,8 @@ function reagirMascote(r, origem) {
   }
   // Na primeira abertura (quando a página carrega) ela já deu bom dia: não atropela.
   if (origem === "abrir") {
+    // Programa que acabou de ser criado ou apagado: ela já comentou isso.
+    if (estado.mascoteJaFalou) { estado.mascoteJaFalou = false; return; }
     if (estado.cumprimentou) Mascote.reagir("abrir", { arquivo: estado.atual });
     estado.cumprimentou = true;
     return;
@@ -645,7 +798,8 @@ function renderizarErro() {
 // ajuda.rodar(dados): a página manda o código do editor + os dados pro servidor,
 // o programa Baianol# roda de novo no Node.js, e a tela recebe o texto que ele
 // imprimiu em mostrar(saida). Toda a lógica continua no programa Baianol#.
-const telaAtual = () => window.TELAS && window.TELAS[estado.atual.replace(/\.\w+$/, '')];
+// Só os exemplos têm tela (um programa da pessoa chamado "01-notas" não pega a do Boletim).
+const telaAtual = () => !estado.meu && window.TELAS && window.TELAS[estado.atual.replace(/\.\w+$/, '')];
 
 function carregarTela(nome) {
   return new Promise((pronto) => {
@@ -983,17 +1137,17 @@ $('#abas').addEventListener('click', (e) => {
 // ============================================================================
 (async function iniciar() {
   try {
-    const [lexemas, arquivos] = await Promise.all([api('/api/lexemas'), api('/api/exemplos')]);
+    const [lexemas, arquivos, meus] = await Promise.all([api('/api/lexemas'), api('/api/exemplos'), api('/api/programas')]);
     estado.lexemas = lexemas;
     estado.palavrasBaianas = new Set(Object.keys(lexemas));
     estado.arquivos = arquivos;
+    estado.meus = meus;
   } catch (e) {
     $('#aba-saida').innerHTML = `<div class="terminal"><span class="stderr">Oxe! Não consegui falar com o servidor (${esc(e.message)}).
 Abra a interface com:  npm run interface</span></div>`;
     return;
   }
-  $('#arquivo').innerHTML = estado.arquivos.map((a) => `<option value="${esc(a.nome)}">${esc(a.nome)}</option>`).join('')
-    + `<option value="${NOVO_NOME}">+ programa novo</option>`;
+  montarSeletor();
   // Carrega as telas dos exemplos que têm uma e junta o CSS delas na página.
   await Promise.all(estado.arquivos.filter((a) => a.tela).map((a) => carregarTela(a.nome.replace(/\.\w+$/, ''))));
   for (const tela of Object.values(window.TELAS || {})) {
@@ -1007,8 +1161,8 @@ Abra a interface com:  npm run interface</span></div>`;
     Mascote.iniciar({ aoClicarLinha: (linha, coluna) => irPara(linha, coluna, 1) });
     Mascote.reagir('inicio');
   }
-  const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl'));
-  abrir(primeiro ? primeiro.nome : NOVO_NOME);
+  const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl')) || estado.arquivos[0];
+  abrir('ex:' + primeiro.nome);
 })();
 </script>
 </body>

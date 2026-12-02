@@ -28,7 +28,6 @@
       '02-salvadorcard.bnl': ['Bora pegar o busão? Escolhe o destino e vai, meu rei.', 'SalvadorCard carregado! Só não vai na paleta, hein.'],
       '03-bavi.bnl': ['Ba-Vi na Fonte Nova! Escolhe o modo e bora jogar.', 'É clássico, meu rei! Tu joga de Bahia contra mim?'],
       'bavi.bjson': ['Isso aqui é BaiaNON: a configuração do Ba-Vi, com os times e as linhas que fecham o jogo.', 'Olha o Ba-Vi em BaiaNON! rebocado, aonde e vazio no lugar de true, false e null.'],
-      'novo.bnl': ['Folha em branco! Escreve teu programa em baianês e aperta Rodar.', 'Programa novo, vida nova! Começa com um amostre("oi"); pra esquentar.'],
       outro: ['Abriu {arquivo}, meu rei. Bora ver o que ele faz.'],
     },
     pensando: ['Pera aí que tô arrumando o tabuleiro...', 'Deixa eu ver esse dendê aí...', 'Passando pelo léxico, sintático, semântico...', 'Peraí, meu rei, que eu tô lendo...'],
@@ -51,6 +50,9 @@
     servidor: ['Cadê o servidor, meu rei? Abre o terminal e roda npm run interface.', 'Perdi o contato com o servidor! Ele ainda tá ligado no terminal?'],
     baixou: ['Baixou o {arquivo}! Agora é só rodar com node, visse?'],
     restaurou: ['Voltei o código do jeito que tava. Tá novinho!'],
+    criou: ['Folha em branco! O {arquivo} tá criado. Escreve e aperta Rodar.', 'Programa novo, vida nova! O {arquivo} já tá na pasta, meu rei.'],
+    salvou: ['Guardei o {arquivo} direitinho, visse?', 'Salvo! O {arquivo} tá guardado em meus-programas.'],
+    apagou: ['Pronto, o {arquivo} foi embora. Morreu aí.'],
     aba: {
       tokens: 'Aqui é o código picadinho em tokens, igual cebola pro vatapá. É o trabalho do léxico.',
       arvore: 'Essa é a árvore do programa. Passa o mouse nos galhos que eu mostro o código.',

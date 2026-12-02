@@ -261,6 +261,7 @@
   //   'ok'        { origem, ... }    -> rodou sem erro
   //   'aba'       { aba }            -> explica a aba (só na primeira vez)
   //   'baixou'    { arquivo }  |  'restaurou'
+  //   'criou' / 'salvou' / 'apagou' { arquivo } -> programas da pessoa (meus-programas/)
   function reagir(evento, dados = {}) {
     switch (evento) {
       case 'inicio':
@@ -294,7 +295,12 @@
         abasVistas.add(dados.aba);
         return dizer({ humor: 'parada', fala: F.FALAS.aba[dados.aba] });
       case 'baixou':
-        return dizer({ humor: 'ok', fala: F.preencher(sortear(F.FALAS.baixou), dados) });
+      case 'salvou':
+        return dizer({ humor: 'ok', fala: F.preencher(sortear(F.FALAS[evento]), dados) });
+      case 'criou':
+      case 'apagou':
+        errosSeguidos = 0;
+        return dizer({ humor: 'parada', fala: F.preencher(sortear(F.FALAS[evento]), dados) });
       case 'restaurou':
         errosSeguidos = 0;
         return dizer({ humor: 'parada', fala: sortear(F.FALAS.restaurou) });

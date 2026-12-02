@@ -5,10 +5,16 @@
 // os pedidos malformados e as proteções.
 
 const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const http = require('http');
 
 // Tempo limite curto pros testes de laço infinito não demorarem 5 segundos.
 process.env.BAIANOL_TEMPO_LIMITE = '1000';
+// Os programas criados nos testes vão pra uma pasta temporária, não pra meus-programas/.
+const PASTA_PROGRAMAS = fs.mkdtempSync(path.join(os.tmpdir(), 'baianol-programas-'));
+process.env.BAIANOL_PROGRAMAS = PASTA_PROGRAMAS;
 const { iniciar } = require('../interface/servidor');
 
 let servidor = null;
@@ -139,7 +145,33 @@ module.exports = (teste) => {
     assert.strictEqual((await pedir('POST', '/api/rodar', '{"fonte":"amostre(1);"}', { 'Content-Type': 'text/plain' })).status, 403);
   });
 
+  teste('cria, lista, salva e apaga programa da pessoa', async () => {
+    assert.deepStrictEqual((await pedir('GET', '/api/programas')).corpo, []);
+    const criado = await pedir('POST', '/api/programas/salvar', { nome: 'olá-mundo.bnl', fonte: 'amostre(1);', novo: true });
+    assert.strictEqual(criado.status, 200, criado.texto);
+    assert.strictEqual(fs.readFileSync(path.join(PASTA_PROGRAMAS, 'olá-mundo.bnl'), 'utf8'), 'amostre(1);');
+    // Criar de novo com o mesmo nome é recusado; salvar por cima (sem "novo") pode.
+    assert.strictEqual((await pedir('POST', '/api/programas/salvar', { nome: 'olá-mundo.bnl', fonte: '', novo: true })).status, 409);
+    assert.strictEqual((await pedir('POST', '/api/programas/salvar', { nome: 'olá-mundo.bnl', fonte: 'amostre(2);' })).status, 200);
+    const lista = (await pedir('GET', '/api/programas')).corpo;
+    assert.deepStrictEqual(lista, [{ nome: 'olá-mundo.bnl', conteudo: 'amostre(2);' }]);
+    assert.strictEqual((await pedir('POST', '/api/programas/apagar', { nome: 'olá-mundo.bnl' })).status, 200);
+    assert.deepStrictEqual((await pedir('GET', '/api/programas')).corpo, []);
+    assert.strictEqual((await pedir('POST', '/api/programas/apagar', { nome: 'olá-mundo.bnl' })).status, 404);
+  });
+
+  teste('nome de programa perigoso ou fora do padrão é recusado', async () => {
+    for (const nome of ['../fuga.bnl', '..\\fuga.bnl', 'sub/pasta.bnl', 'com espaço.bnl', 'sem-extensao', 'x.js', '.bnl', 'a'.repeat(41) + '.bnl', 42]) {
+      const r = await pedir('POST', '/api/programas/salvar', { nome, fonte: 'amostre(1);', novo: true });
+      assert.strictEqual(r.status, 400, `${nome}: ${r.texto}`);
+      assert.ok(r.corpo.erro.startsWith('Oxe!'));
+    }
+    assert.deepStrictEqual(fs.readdirSync(PASTA_PROGRAMAS), []);
+    assert.ok(!fs.existsSync(path.join(PASTA_PROGRAMAS, '..', 'fuga.bnl')));
+  });
+
   teste('desliga o servidor', async () => {
     if (servidor) await new Promise((ok) => servidor.close(ok));
+    fs.rmSync(PASTA_PROGRAMAS, { recursive: true, force: true });
   });
 };

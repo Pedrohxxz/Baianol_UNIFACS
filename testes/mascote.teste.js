@@ -107,10 +107,19 @@ module.exports = (teste) => {
   });
 
   teste('abertura de cada exemplo (e de arquivo desconhecido)', () => {
-    for (const arquivo of ['01-notas.bnl', '02-salvadorcard.bnl', '03-bavi.bnl', 'bavi.bjson', 'novo.bnl']) {
+    for (const arquivo of ['01-notas.bnl', '02-salvadorcard.bnl', '03-bavi.bnl', 'bavi.bjson']) {
       assert.ok(F.FALAS.abrir[arquivo].includes(F.abertura(arquivo)), arquivo);
     }
     assert.strictEqual(F.abertura('meu.bnl'), 'Abriu meu.bnl, meu rei. Bora ver o que ele faz.');
+  });
+
+  teste('criar, salvar e apagar programa citam o nome do arquivo', () => {
+    for (const evento of ['criou', 'salvou', 'apagou']) {
+      for (const fala of F.FALAS[evento]) {
+        assert.ok(fala.includes('{arquivo}'), `${evento}: ${fala}`);
+        assert.ok(F.preencher(fala, { arquivo: 'teste.bnl' }).includes('teste.bnl'), evento);
+      }
+    }
   });
 
   // ---- regras gerais ----

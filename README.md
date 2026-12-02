@@ -28,10 +28,13 @@ Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do t
   - explica cada aba na primeira visita, dá dicas quando alguém clica nela e reage ao que acontece nas telas.
 
   As falas ficam separadas em [`interface/falas-mascote.js`](interface/falas-mascote.js), para a equipe editar o diálogo num lugar só, e são testadas em `testes/mascote.teste.js`. O × fecha o balão, e "recolher" esconde a mascote;
+- **programas próprios**: no seletor, "+ Novo programa..." pede um nome e cria um arquivo `.bnl` na pasta `meus-programas/`. Ele aparece no grupo "Meus programas", com os botões **Salvar** (`Ctrl+S`) e **Apagar**. Os exemplos não mudam no disco: dá pra editar e rodar, e o **Restaurar** volta ao original. A pasta `meus-programas/` fica fora do Git (está no `.gitignore`);
 - abas com a **saída** do programa, o **JavaScript** gerado, a lista de **tokens**, a **árvore (AST)** e a tabela de **lexemas**;
 - erros de compilação com a linha marcada no editor.
 
 Nas telas, toda a lógica continua no programa Baianol#: a cada clique, a página manda os dados da tela, e o programa roda de novo no Node.js. Ele recebe esses dados com `traga entrada de "./entrada.js";` ([`exemplos/entrada.js`](exemplos/entrada.js)). Pela linha de comando, sem a interface, ele usa os dados de exemplo escritos no próprio programa. Cada tela é um JS feito à mão em `interface/telas/` que só monta os campos e desenha o que o programa imprimiu.
+
+Os programas de `meus-programas/` rodam com a pasta `exemplos/` como base, então também podem usar `traga entrada de "./entrada.js";` e `traga config de "./bavi.bjson";`.
 
 A página só exibe os resultados. Quem transpila é o mesmo código da linha de comando, e o JavaScript gerado roda num processo Node.js separado, que é parado depois de 5 segundos (para o caso de um laço infinito).
 O servidor só aceita conexões da própria máquina. Para usar outra porta, defina a variável de ambiente `PORTA`.

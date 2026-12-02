@@ -17,6 +17,9 @@
 //   GET  /telas/<nome>.js -> a tela interativa de um exemplo (pasta interface/telas/)
 //   GET  /escudos/<nome>  -> os escudos do Ba-Vi (.svg, .png ou .webp da pasta interface/escudos/)
 //   GET  /api/exemplos    -> os arquivos .bnl e .bjson da pasta exemplos/
+//   GET  /api/programas   -> os programas que a pessoa criou (pasta meus-programas/)
+//   POST /api/programas/salvar -> { nome, fonte, novo? } => grava o .bnl na pasta
+//   POST /api/programas/apagar -> { nome } => apaga o .bnl da pasta
 //   GET  /api/lexemas     -> a tabela de palavras reservadas (src/lexemas.js)
 //   POST /api/rodar       -> { fonte, entrada? } => tokens, árvore, JavaScript e saída da execução
 //                            ("entrada" são os dados da tela interativa; veja exemplos/entrada.js)
@@ -24,7 +27,7 @@
 //
 // Erros da API: sempre JSON { erro: "Oxe! ..." }, com o código HTTP certo
 // (400 pedido mal feito, 403 recusado, 404 rota não existe, 405 método errado,
-// 413 grande demais, 500 bug do servidor). Erro no PROGRAMA do usuário não é
+// 409 nome repetido, 413 grande demais, 500 bug do servidor). Erro no PROGRAMA do usuário não é
 // erro HTTP: volta 200 com o campo "erro" (compilação) ou "execucao.erro".
 
 const http = require('http');
@@ -39,6 +42,9 @@ const PASTA_EXEMPLOS = path.join(__dirname, '..', 'exemplos');
 const PAGINA = path.join(__dirname, 'index.html');
 const PASTA_TELAS = path.join(__dirname, 'telas');
 const PASTA_ESCUDOS = path.join(__dirname, 'escudos');
+// Onde ficam os programas criados pela interface ("+ Novo programa").
+// Os testes trocam por uma pasta temporária com a variável BAIANOL_PROGRAMAS.
+const PASTA_PROGRAMAS = process.env.BAIANOL_PROGRAMAS || path.join(__dirname, '..', 'meus-programas');
 const TEMPO_LIMITE_MS = Number(process.env.BAIANOL_TEMPO_LIMITE) || 5000;  // laço infinito é parado depois disso
 const SAIDA_MAXIMA = 200 * 1024;   // programa que imprime sem parar também
 const CORPO_MAXIMO = 1024 * 1024;  // tamanho máximo de um pedido (1 MB)
@@ -161,6 +167,31 @@ function listarExemplos() {
     }));
 }
 
+// ---------------------------------------------------------------------------
+// Programas da pessoa (pasta meus-programas/)
+// ---------------------------------------------------------------------------
+// O nome vira nome de arquivo, então só aceita letras (com acento), números,
+// hífen e sublinhado, sem barra nem ponto. Assim ninguém consegue mandar
+// "../../algum-arquivo" e escrever fora da pasta.
+const NOME_PROGRAMA = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}\.bnl$/u;
+
+function caminhoDoPrograma(nome) {
+  if (typeof nome !== 'string') throw new ErroHttp(400, "Oxe! Faltou o campo 'nome' (o nome do programa).");
+  nome = nome.normalize('NFC');
+  if (!NOME_PROGRAMA.test(nome)) {
+    throw new ErroHttp(400, 'Oxe! Nome inválido. Use letras, números, - ou _ (até 40), terminando em .bnl.');
+  }
+  return path.join(PASTA_PROGRAMAS, nome);
+}
+
+function listarProgramas() {
+  if (!fs.existsSync(PASTA_PROGRAMAS)) return [];
+  return fs.readdirSync(PASTA_PROGRAMAS)
+    .filter((nome) => NOME_PROGRAMA.test(nome.normalize('NFC')))
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .map((nome) => ({ nome: nome.normalize('NFC'), conteudo: fs.readFileSync(path.join(PASTA_PROGRAMAS, nome), 'utf8') }));
+}
+
 function responder(res, status, corpo, tipo = 'application/json; charset=utf-8') {
   if (res.headersSent || res.writableEnded) return;
   res.writeHead(status, { 'Content-Type': tipo, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -208,7 +239,8 @@ function requisicaoConfiavel(req) {
 }
 
 // Qual método cada rota aceita (pra responder 405 em vez de 404 quando a rota existe).
-const ROTAS = { '/': 'GET', '/mascote.js': 'GET', '/falas-mascote.js': 'GET', '/api/exemplos': 'GET', '/api/lexemas': 'GET', '/api/rodar': 'POST', '/api/baianon': 'POST' };
+const ROTAS = { '/': 'GET', '/mascote.js': 'GET', '/falas-mascote.js': 'GET', '/api/exemplos': 'GET', '/api/lexemas': 'GET',
+  '/api/programas': 'GET', '/api/programas/salvar': 'POST', '/api/programas/apagar': 'POST', '/api/rodar': 'POST', '/api/baianon': 'POST' };
 
 async function tratar(req, res) {
   if (!requisicaoConfiavel(req)) throw new ErroHttp(403, 'Oxe! Requisição recusada.');
@@ -247,6 +279,28 @@ async function tratar(req, res) {
 
     case '/api/exemplos':
       return responder(res, 200, listarExemplos());
+
+    case '/api/programas':
+      return responder(res, 200, listarProgramas());
+
+    // Grava o programa. Com "novo: true" é a criação: recusa se o nome já existe,
+    // pra não apagar um programa sem querer.
+    case '/api/programas/salvar': {
+      const corpo = await lerCorpo(req);
+      const arquivo = caminhoDoPrograma(corpo.nome);
+      const fonte = lerFonte(corpo);
+      if (corpo.novo && fs.existsSync(arquivo)) throw new ErroHttp(409, 'Oxe! Já tem um programa com esse nome.');
+      fs.mkdirSync(PASTA_PROGRAMAS, { recursive: true });
+      fs.writeFileSync(arquivo, fonte, 'utf8');
+      return responder(res, 200, { nome: path.basename(arquivo) });
+    }
+
+    case '/api/programas/apagar': {
+      const arquivo = caminhoDoPrograma((await lerCorpo(req)).nome);
+      if (!fs.existsSync(arquivo)) throw new ErroHttp(404, 'Oxe! Esse programa não existe.');
+      fs.unlinkSync(arquivo);
+      return responder(res, 200, { nome: path.basename(arquivo) });
+    }
 
     case '/api/lexemas':
       return responder(res, 200, PALAVRAS_RESERVADAS);
