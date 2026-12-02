@@ -1,11 +1,11 @@
 # Baianol#
 
 Transpilador da linguagem **Baianol#** (baianês soteropolitano) para **JavaScript**, executável no Node.js.
-Trabalho da A3 de Teoria da Computação e Compiladores, na UNIFACS.
+Trabalho da A3 de Teoria da Computação e Compiladores, na UNIFACS. A ementa está em [`EmentadaA3deTeoriadaComputaoeCompiladores_20261028103246.pdf`](EmentadaA3deTeoriadaComputaoeCompiladores_20261028103246.pdf).
 
 ## Como usar
 
-Precisa só do Node.js (v16+). Não tem dependência externa.
+Precisa só do Node.js (v16+). Não tem dependência externa: nada de `npm install`.
 
 ### Interface visual
 
@@ -13,22 +13,28 @@ Precisa só do Node.js (v16+). Não tem dependência externa.
 npm run interface
 ```
 
-Abre `http://localhost:3030` no navegador: um editor de Baianol# com os programas de `exemplos/`.
-Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do transpilador:
+Sobe um servidor local e abre `http://localhost:3030` no navegador: um editor de Baianol# com os programas de `exemplos/`.
+Quando um exemplo é aberto, ele já roda sozinho. Depois, o botão **▶ Rodar** (ou `Ctrl+Enter`) roda de novo.
+A página mostra cada fase do transpilador:
 
-- a esteira **Léxico → Sintático → Gerador → Node.js**, marcando onde parou se houver erro;
+- a esteira **Léxico → Sintático → Semântico → Gerador → Execução (Node.js)**, marcando onde parou se houver erro. Nos arquivos `.bjson`, a esteira é **Léxico → BaiaNON**;
 - para cada exemplo, uma aba **Tela** com uma interface interativa do programa:
   - **Boletim:** lançar alunos e notas, tirar alunos da turma;
   - **SalvadorCard:** escolher o destino, pegar ônibus ou metrô, recarregar e deixar o tempo passar ao longo do dia;
-  - **Ba-Vi:** jogo da velha do clássico baiano, em dois modos. Contra a IA, quem joga de Vitória é a própria baiana, que comenta cada lance dela ("Achou que ia passar, foi? Bloqueei!"). No modo de dois jogadores, Bahia e Vitória se revezam no mesmo computador. Tem placar da sessão e destaque na linha vencedora. As peças são os escudos dos dois clubes (em [`interface/escudos/`](interface/escudos/), indicados no `bavi.bjson`). Os escudos são marcas do Esporte Clube Bahia e do Esporte Clube Vitória, usados aqui só para fins acadêmicos; os arquivos SVG foram obtidos no site footylogos;
+  - **Ba-Vi:** jogo da velha do clássico baiano, em dois modos:
+    - **Contra a baiana:** a pessoa escolhe o time (Bahia ou Vitória) e o nível (fácil, médio ou difícil), e a baiana joga com o outro time, comentando cada lance ("Achou que ia passar, foi? Bloqueei!");
+    - **Dois jogadores:** Bahia e Vitória se revezam no mesmo computador.
+
+    Tem placar da sessão e destaque na linha vencedora. As peças são os escudos dos dois clubes (em [`interface/escudos/`](interface/escudos/), indicados no `bavi.bjson`). Os escudos são marcas do Esporte Clube Bahia e do Esporte Clube Vitória, usados aqui só para fins acadêmicos; os arquivos SVG foram obtidos no site footylogos;
 - uma **mascote**, a baiana de acarajé de [`interface/mascote.js`](interface/mascote.js), que comenta tudo em baianês:
   - cumprimenta conforme a hora do dia e apresenta cada programa;
   - tem uma fala própria para cada tipo de erro, com a mensagem técnica embaixo e um atalho para a linha;
   - acalma quem erra três vezes seguidas e comemora com fitinhas do Bonfim quando dá certo;
   - explica cada aba na primeira visita, dá dicas quando alguém clica nela e reage ao que acontece nas telas.
 
-  As falas ficam separadas em [`interface/falas-mascote.js`](interface/falas-mascote.js), para a equipe editar o diálogo num lugar só, e são testadas em `testes/mascote.teste.js`. O × fecha o balão, e "recolher" esconde a mascote;
+  As falas ficam separadas em [`interface/falas-mascote.js`](interface/falas-mascote.js), para a equipe editar o diálogo num lugar só, e são testadas em `testes/mascote.teste.js`. O × fecha o balão, e "recolher" esconde a mascote (a escolha fica guardada no navegador);
 - **programas próprios**: no seletor, "+ Novo programa..." pede um nome e cria um arquivo `.bnl` na pasta `meus-programas/`. Ele aparece no grupo "Meus programas", com os botões **Salvar** (`Ctrl+S`) e **Apagar**. Os exemplos não mudam no disco: dá pra editar e rodar, e o **Restaurar** volta ao original. A pasta `meus-programas/` fica fora do Git (está no `.gitignore`);
+- o botão **Baixar .js** (ou **Baixar .json**, nos arquivos `.bjson`), que salva o resultado da transpilação;
 - abas com a **saída** do programa, o **JavaScript** gerado, a lista de **tokens**, a **árvore (AST)** e a tabela de **lexemas**;
 - erros de compilação com a linha marcada no editor.
 
@@ -36,8 +42,17 @@ Nas telas, toda a lógica continua no programa Baianol#: a cada clique, a págin
 
 Os programas de `meus-programas/` rodam com a pasta `exemplos/` como base, então também podem usar `traga entrada de "./entrada.js";` e `traga config de "./bavi.bjson";`.
 
-A página só exibe os resultados. Quem transpila é o mesmo código da linha de comando, e o JavaScript gerado roda num processo Node.js separado, que é parado depois de 5 segundos (para o caso de um laço infinito).
-O servidor só aceita conexões da própria máquina. Para usar outra porta, defina a variável de ambiente `PORTA`.
+A página só exibe os resultados. Quem transpila é o mesmo código da linha de comando, e o JavaScript gerado roda num processo Node.js separado, que é parado depois de 5 segundos (para o caso de um laço infinito) ou se imprimir demais.
+O servidor só aceita conexões da própria máquina (`127.0.0.1`). `Ctrl+C` no terminal encerra tudo.
+
+Ajustes por variável de ambiente e opção:
+
+| O quê | Como | Padrão |
+|---|---|---|
+| Porta do servidor | `PORTA=4000 npm run interface` | `3030` |
+| Não abrir o navegador sozinho | `npm run interface -- --sem-navegador` | abre |
+| Tempo limite do programa, em ms | `BAIANOL_TEMPO_LIMITE` | `5000` |
+| Pasta dos programas próprios | `BAIANOL_PROGRAMAS` | `meus-programas/` |
 
 ### Linha de comando
 
@@ -47,9 +62,19 @@ node bin/baianol.js transpilar exemplos/01-notas.bnl     # gera exemplos/01-nota
 node bin/baianol.js tokens     exemplos/01-notas.bnl     # mostra a saída do analisador léxico
 node bin/baianol.js arvore     exemplos/01-notas.bnl     # mostra a AST do analisador sintático
 node bin/baianol.js json       exemplos/bavi.bjson       # converte BaiaNON -> JSON
+node bin/baianol.js interface                            # abre a interface visual
+node bin/baianol.js ajuda                                # mostra o manual
 ```
 
-Atalhos: `npm run exemplos` roda os três programas; `npm run build` gera os três `.js`; `npm test` roda os testes.
+Atalhos do `npm`:
+
+| Comando | O que faz |
+|---|---|
+| `npm run interface` | abre a interface visual |
+| `npm run exemplos` | roda os três programas de `exemplos/` |
+| `npm run build` | gera o `.js` dos três programas |
+| `npm test` | roda todos os testes |
+| `npm test -- semantico` | roda só os testes cujo nome tem "semantico" |
 
 ## Como funciona
 
@@ -65,9 +90,15 @@ código .bnl ──► Léxico ──► tokens ──► Sintático ──► A
 | `src/parser.js` | Análise sintática | Parser descendente recursivo: uma função por regra da gramática; monta a AST e acusa erro de sintaxe com linha e coluna |
 | `src/semantico.js` | Análise semântica | Percorre a AST com uma pilha de escopos e confere se os nomes fazem sentido (declarados, sem repetição, constantes não mudam...) |
 | `src/gerador.js` | Geração de código | Percorre a AST e escreve o JavaScript equivalente, já indentado, junto com um mapa de linhas JS → .bnl |
+| `src/parecido.js` | (apoio) | Calcula a palavra mais parecida com a digitada errado, para o "Você quis dizer...?" |
 | `src/baianon.js` | Subdialeto JSON | Lê arquivos `.bjson` (BaiaNON) e converte em JSON padrão |
+| `src/index.js` | (apoio) | Junta as fases e exporta `transpilar`, `transpilarComMapa` e cada fase separada |
 | `bin/baianol.js` | (apoio) | Linha de comando |
-| `interface/` | (apoio) | Interface visual: `servidor.js` (HTTP puro do Node), `index.html` (a página) e `telas/` (a tela de cada exemplo) |
+| `interface/servidor.js` | (apoio) | Servidor HTTP puro do Node, com a API que a página usa |
+| `interface/index.html` | (apoio) | A página: editor, esteira das fases e abas de resultado |
+| `interface/telas/` | (apoio) | A tela interativa de cada exemplo |
+| `interface/mascote.js`, `interface/falas-mascote.js` | (apoio) | A baiana de acarajé e o que ela fala |
+| `interface/escudos/` | (apoio) | Escudos do Bahia e do Vitória (SVG) usados no Ba-Vi |
 | `testes/` | (apoio) | Testes automáticos (`npm test`), com executor próprio e sem dependências |
 
 ## Tratamento de erros
@@ -121,10 +152,11 @@ A lista completa de erros testados está em [`testes/erros.teste.js`](testes/err
 | `de` | (`from`) | auxiliar do `traga` |
 
 `mísera`, `disgraça` e `opaí` também são aceitos sem acento (`misera`, `disgraca`, `opai`).
+Para trocar uma palavra, basta mexer em [`src/lexemas.js`](src/lexemas.js): o resto do transpilador só conversa com os tipos de token.
 
 ## Subdialeto JSON: BaiaNON (`.bjson`)
 
-JSON com sotaque: `rebocado`/`aonde`/`vazio` no lugar de `true`/`false`/`null`, chaves sem aspas, comentários e vírgula sobrando no final são permitidos. Um programa importa direto:
+JSON com sotaque: `rebocado`/`aonde`/`vazio` no lugar de `true`/`false`/`null`, chaves sem aspas, comentários e vírgula sobrando no final são permitidos. Chave repetida no mesmo objeto é erro. Um programa importa direto:
 
 ```
 traga config de "./bavi.bjson";
@@ -162,4 +194,18 @@ function situacao(m) {
 console.log(situacao(8));
 ```
 
-A gramática completa está em [`GRAMATICA.md`](GRAMATICA.md). Os três programas e suas transpilações estão em `exemplos/`.
+## Programas de exemplo
+
+Os três programas e suas transpilações estão em `exemplos/`:
+
+| Programa | Transpilação | O que é |
+|---|---|---|
+| [`01-notas.bnl`](exemplos/01-notas.bnl) | [`01-notas.js`](exemplos/01-notas.js) | Boletim: média dos alunos e situação |
+| [`02-salvadorcard.bnl`](exemplos/02-salvadorcard.bnl) | [`02-salvadorcard.js`](exemplos/02-salvadorcard.js) | SalvadorCard: um dia de ônibus e metrô, com saldo e integração |
+| [`03-bavi.bnl`](exemplos/03-bavi.bnl) | [`03-bavi.js`](exemplos/03-bavi.js) | Ba-Vi: jogo da velha com IA em três níveis (usa o [`bavi.bjson`](exemplos/bavi.bjson)) |
+
+Os arquivos `.js` são gerados por `npm run build`.
+
+## Gramática
+
+A gramática completa (BNF), as regras semânticas e a do BaiaNON estão em [`GRAMATICA.md`](GRAMATICA.md).
