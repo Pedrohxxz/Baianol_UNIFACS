@@ -171,10 +171,13 @@
         const escolhido = destino.value;
         destino.innerHTML = LUGARES.filter((l) => l !== local)
           .map((l) => `<option${l === escolhido ? ' selected' : ''}>${esc(l)}</option>`).join('');
-        const acabou = fimDoDia || relogio > FIM_DO_DIA;
+        const meiaNoite = relogio > FIM_DO_DIA;
+        const acabou = fimDoDia || meiaNoite;
         elemento.querySelectorAll('[data-acao="viagem"], [data-acao="recarga"], [data-acao="esperar"]')
           .forEach((b) => { b.disabled = acabou; });
         destino.disabled = acabou;
+        if (meiaNoite && !fimDoDia) $('[data-dica]').textContent = 'Passou da meia-noite: o busão parou. Clique em "Recomeçar o dia".';
+        if (meiaNoite) $('[data-hora]').textContent = '00:00';
       }
 
       elemento.addEventListener('click', (e) => {

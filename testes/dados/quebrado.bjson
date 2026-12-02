@@ -1,0 +1,3 @@
+// Arquivo BaiaNON com erro de propósito (usado nos testes): chave repetida.
+{ nome: "Dinha",
+  idade: 1, nome: "Cira" }

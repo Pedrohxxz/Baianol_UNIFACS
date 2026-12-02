@@ -89,8 +89,15 @@
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const campos = new FormData(form);
-        const notas = ['n1', 'n2', 'n3'].map((k) => campos.get(k)).filter((v) => v !== '').map(Number);
-        alunos.push({ nome: campos.get('nome').trim(), notas });
+        const nome = String(campos.get('nome') || '').trim();
+        const notas = ['n1', 'n2', 'n3'].map((k) => campos.get(k)).filter((v) => v !== '' && v !== null).map(Number);
+        // O navegador já barra campo vazio e nota fora de 0 a 10; isto pega o
+        // que sobra (um nome só de espaços, por exemplo).
+        if (!nome || !notas.length || notas.some((n) => !Number.isFinite(n) || n < 0 || n > 10)) {
+          form.elements.nome.focus();
+          return;
+        }
+        alunos.push({ nome, notas });
         form.reset();
         form.elements.nome.focus();
         rodar(alunos);
@@ -133,6 +140,12 @@
                 <div class="situacao"><b>${esc(a.situacao)}</b> <span>${esc(a.comentario)}</span></div>
               </article>`).join('')
             : '<p class="vazio-msg">Nenhum aluno ainda. Lance as notas no formulário acima.</p>';
+          // Se o programa foi editado e imprimiu um número diferente de alunos,
+          // o × de cada cartão pode não bater com a lista: avisa.
+          if (resultado.length !== alunos.length) {
+            elemento.querySelector('[data-grade]').insertAdjacentHTML('afterbegin',
+              `<p class="tela-erro" style="grid-column: 1 / -1">A tela mandou ${alunos.length} aluno(s) e o programa imprimiu ${resultado.length}. Confira o código ou clique em "Turma de exemplo".</p>`);
+          }
         },
       };
     },

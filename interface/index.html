@@ -305,7 +305,12 @@ async function api(caminho, corpo) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
   };
   const r = await fetch(caminho, opcoes);
-  if (!r.ok) throw new Error(`o servidor respondeu ${r.status}`);
+  if (!r.ok) {
+    // A API sempre explica o erro num JSON { erro: "Oxe! ..." }; usa essa mensagem.
+    let msg = `o servidor respondeu ${r.status}`;
+    try { const corpo = await r.json(); if (corpo && corpo.erro) msg = corpo.erro.replace(/^Oxe! /, ''); } catch (e) { /* resposta sem JSON */ }
+    throw new Error(msg);
+  }
   return r.json();
 }
 
@@ -318,9 +323,11 @@ const JS_DO_TOKEN = {
 };
 const PALAVRAS_JS = new Set('const let var function return if else while for break continue new this true false null undefined require typeof console'.split(' '));
 const NOME_FASE = {
-  lexico: 'análise léxica', sintatico: 'análise sintática', gerador: 'geração de código',
-  baianon: 'análise do BaiaNON', servidor: 'comunicação com o servidor',
+  lexico: 'análise léxica', sintatico: 'análise sintática', semantico: 'análise semântica',
+  gerador: 'geração de código', baianon: 'análise do BaiaNON', servidor: 'comunicação com o servidor',
 };
+// Campos de posição que todo nó da AST tem: na aba Árvore eles só poluiriam.
+const CAMPOS_DE_POSICAO = new Set(['linha', 'coluna', 'linhaNome', 'colunaNome', 'linhaCaminho', 'colunaCaminho', 'posParams', 'aspas']);
 const NOVO_NOME = 'novo.bnl';
 const NOVO_CONTEUDO = `// Programa novo em Baianol#
 mísera nome = "meu rei";
@@ -378,9 +385,18 @@ function codigoComLinhas(texto, palavras) {
 // ============================================================================
 // Editor
 // ============================================================================
-function linhaDoErro() {
+// O erro que vale agora: o da compilação ou, se compilou, o da execução.
+function erroAtual() {
   const r = estado.ultimo;
-  return r && r.erro && r.erro.linha ? r.erro.linha : null;
+  if (!r) return null;
+  if (r.erro) return r.erro;
+  if (r.execucao && r.execucao.erro) return { fase: 'execucao', ...r.execucao.erro };
+  return null;
+}
+
+function linhaDoErro() {
+  const erro = erroAtual();
+  return erro && erro.linha ? erro.linha : null;
 }
 
 function atualizarEditor() {
@@ -425,6 +441,11 @@ ed.addEventListener('keydown', (e) => {
     }
   }
 });
+// Fechar ou recarregar a página com código editado: o navegador pergunta antes.
+window.addEventListener('beforeunload', (e) => {
+  if (estado.atual && ed.value !== estado.original) { e.preventDefault(); e.returnValue = ''; }
+});
+
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar(); }
 });
@@ -537,11 +558,13 @@ function renderizarEsteira() {
   ] : [
     { id: 'lexico', nome: 'Análise léxica', arq: 'lexer.js', feito: r.tokens && `${r.tokens.length} tokens` },
     { id: 'sintatico', nome: 'Análise sintática', arq: 'parser.js', feito: r.arvore && `${contarNos(r.arvore)} nós na AST` },
+    // A semântica passou se chegou no gerador (com ou sem erro lá).
+    { id: 'semantico', nome: 'Análise semântica', arq: 'semantico.js', feito: (r.js || (r.erro && r.erro.fase === 'gerador')) && 'nomes e escopos ok' },
     { id: 'gerador', nome: 'Geração de código', arq: 'gerador.js', feito: r.js && `${r.js.trim().split('\n').length} linhas de JS` },
     {
       id: 'node', nome: 'Execução', arq: 'Node.js',
-      feito: ex && !ex.parado && ex.codigo === 0 && `rodou em ${ex.ms} ms`,
-      falhou: ex && (ex.parado ? 'interrompido' : ex.codigo !== 0 && 'erro ao executar'),
+      feito: ex && !ex.erro && `rodou em ${ex.ms} ms`,
+      falhou: ex && ex.erro && (ex.parado ? 'interrompido' : ex.erro.linha ? `quebrou na linha ${ex.erro.linha}` : 'quebrou rodando'),
     },
   ];
   $('#esteira').innerHTML = etapas.map((e, i) => {
@@ -555,10 +578,13 @@ function renderizarEsteira() {
 
 function renderizarErro() {
   const caixa = $('#caixa-erro');
-  const erro = estado.ultimo && estado.ultimo.erro;
+  const erro = erroAtual();
   caixa.hidden = !erro;
   if (!erro) return;
-  caixa.innerHTML = `<b>Erro na ${NOME_FASE[erro.fase] || erro.fase}</b><code>${esc(erro.mensagem)}</code>`
+  const titulo = erro.fase === 'execucao'
+    ? `Erro na execução${erro.linha ? ` (linha ${erro.linha})` : ''}`
+    : `Erro na ${NOME_FASE[erro.fase] || erro.fase}`;
+  caixa.innerHTML = `<b>${titulo}</b><code>${esc(erro.mensagem)}</code>`
     + (erro.linha ? `<button class="link" id="ir-erro">ir pra linha ${erro.linha}</button>` : '');
   if (erro.linha) $('#ir-erro').onclick = () => irPara(erro.linha, erro.coluna || 1, 1);
 }
@@ -640,10 +666,12 @@ function renderizarSaida() {
 
   const ex = r.execucao;
   let fim;
-  if (ex.parado === 'tempo') fim = '<span class="fim ruim">Oxe! Passou de 5 segundos rodando e foi parado. Laço infinito?</span>';
-  else if (ex.parado === 'saida') fim = '<span class="fim ruim">Oxe! Imprimiu demais e foi parado.</span>';
-  else if (ex.codigo !== 0) fim = `<span class="fim ruim">— terminou com erro (código ${ex.codigo}) em ${ex.ms} ms</span>`;
-  else fim = `<span class="fim">— terminou em ${ex.ms} ms</span>`;
+  if (ex.erro) {
+    const onde = ex.erro.linha ? ` na linha ${ex.erro.linha} do ${esc(estado.atual)}` : '';
+    fim = ex.parado
+      ? `<span class="fim ruim">Oxe! ${esc(ex.erro.mensagem)}.</span>`
+      : `<span class="fim ruim">Oxe! O programa quebrou rodando${onde}: ${esc(ex.erro.mensagem)}</span>`;
+  } else fim = `<span class="fim">— terminou em ${ex.ms} ms</span>`;
   const saida = ex.saida ? esc(ex.saida.replace(/\n$/, '')) : '<span class="prompt">(o programa não imprimiu nada)</span>';
   const erros = ex.erros ? `\n<span class="stderr">${esc(ex.erros)}</span>` : '';
   alvo.innerHTML = `<pre class="terminal"><span class="prompt">$ node ${esc(estado.atual.replace(/\.bnl$/, '.js'))}</span>\n${saida}${erros}${fim}</pre>`;
@@ -689,7 +717,7 @@ function noHtml(valor, chave) {
   if (Array.isArray(valor)) {
     return `<details open><summary>${rotulo}<span class="chave">[${valor.length}]</span></summary>${valor.map((v, i) => noHtml(v, i)).join('')}</details>`;
   }
-  const campos = Object.entries(valor).filter(([k]) => k !== 'tipo');
+  const campos = Object.entries(valor).filter(([k]) => k !== 'tipo' && !CAMPOS_DE_POSICAO.has(k));
   const resumo = campos.filter(([, v]) => simples(v))
     .map(([k, v]) => `<span class="chave">${esc(k)}=</span><span class="val">${esc(JSON.stringify(v))}</span>`).join(' ');
   const filhos = campos.filter(([, v]) => !simples(v));

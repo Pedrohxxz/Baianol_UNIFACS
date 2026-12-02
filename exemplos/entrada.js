@@ -20,6 +20,9 @@ module.exports = function entrada(padrao) {
   try {
     return JSON.parse(texto);
   } catch (e) {
+    // Não deveria acontecer (o servidor sempre manda JSON válido), mas se
+    // acontecer o programa avisa e segue com os dados de exemplo.
+    console.error(`Oxe! BAIANOL_ENTRADA não é um JSON válido (${e.message}). Usando os dados de exemplo.`);
     return padrao;
   }
 };
