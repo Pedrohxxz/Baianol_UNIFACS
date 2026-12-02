@@ -1,13 +1,17 @@
 // Programa 3: Ba-Vi, o jogo da velha do clássico baiano
 // Mostra: traga (BaiaNON e módulo), cuidha como construtor, issae (this),
-//         zerobala (new), vazio (null), listas, laços aninhados e uma IA simples
+//         zerobala (new), vazio (null), listas, laços aninhados, || e uma IA
+//         com três níveis
 //
 // Dois modos:
-//   "ia"    -> você é o Bahia (X) e o Vitória (O) joga sozinho
+//   "ia"    -> uma pessoa contra a IA (na interface, quem joga é a baiana).
+//              A pessoa escolhe o time (Bahia ou Vitória) e o nível da IA.
 //   "local" -> duas pessoas se revezando no mesmo computador
-// As jogadas vêm de entrada(...): pela linha de comando é a partida de exemplo
-// abaixo; pela interface visual, são os cliques no tabuleiro. Os times, as
-// cores e as linhas que fecham o jogo vêm do bavi.bjson.
+// O Bahia sempre começa: se a pessoa escolher o Vitória, a IA abre o jogo.
+//
+// Tudo vem de entrada(...): pela linha de comando é a partida de exemplo
+// abaixo; pela interface visual, são as escolhas e os cliques no tabuleiro.
+// Os times, as cores e as linhas que fecham o jogo vêm do bavi.bjson.
 //
 // As casas do tabuleiro são numeradas assim:   0 | 1 | 2
 //                                              3 | 4 | 5
@@ -18,19 +22,41 @@ traga entrada de "./entrada.js";
 
 mísera dados = entrada({
   modo: "ia",
-  jogadas: [0, 8, 6, 3]   // as jogadas do Bahia; no modo "ia" o Vitória responde sozinho
+  nivel: "dificil",        // "facil", "medio" ou "dificil"
+  time: 0,                 // o time de quem joga: 0 = Bahia, 1 = Vitória
+  semente: 7,              // deixa o "sorteio" da IA igual toda vez que o programa roda
+  jogadas: [0, 8, 6, 3]    // as casas que a pessoa clicou, em ordem
 });
 
 mísera BAHIA = 0, VITORIA = 1;   // posição de cada time em config.times
+mísera NIVEL = dados.nivel || "dificil";
 
-cuidha Jogo(modo) {
+disgraça humano = BAHIA;
+vei (dados.time === VITORIA) humano = VITORIA;
+
+// A semente tem que ser um inteiro entre 1 e 2147483646 (veja Jogo.sortear).
+disgraça semente = Math.floor(Number(dados.semente) || 1);
+vei (semente < 1 || semente > 2147483646) semente = 1;
+
+cuidha Jogo(modo, ia, semente) {
   issae.modo = modo;
+  issae.ia = ia;              // o time que a IA joga
+  issae.semente = semente;
   issae.casas = [vazio, vazio, vazio, vazio, vazio, vazio, vazio, vazio, vazio];
   issae.vez = BAHIA;          // o Bahia sempre começa
   issae.fim = aonde;
   issae.vencedor = vazio;     // o time que ganhou (ou vazio)
   issae.linha = vazio;        // a linha que fechou o jogo (ou vazio)
   issae.motivo = "";          // por que a IA escolheu a última casa
+
+  // "Sorteio" da IA: um número de 0 a n - 1. É o gerador de Park-Miller, que
+  // com a mesma semente dá sempre a mesma sequência. Como o programa roda de
+  // novo a cada clique, isso faz a IA repetir os lances antigos e só
+  // "sortear" o lance novo.
+  issae.sortear = cuidha (n) {
+    issae.semente = (issae.semente * 16807) % 2147483647;
+    arrudeia issae.semente % n;
+  };
 
   // Alguém fechou uma linha? Devolve a linha ou vazio.
   issae.linhaFechada = cuidha () {
@@ -66,17 +92,38 @@ cuidha Jogo(modo) {
     arrudeia vazio;
   };
 
-  // A IA do Vitória (na interface visual, quem joga é a baiana mascote, e o
-  // "motivo" de cada lance vira o que ela fala). Em ordem de prioridade:
-  //   1. se dá pra ganhar, ganha     2. se o Bahia vai ganhar, bloqueia
-  //   3. pega o meio                 4. pega um canto, depois um lado
-  // Ela é boa, mas dá pra vencer: o truque é ameaçar duas linhas de uma vez.
-  issae.escolhaDaIA = cuidha () {
-    mísera eu = config.times[VITORIA].simbolo, ele = config.times[BAHIA].simbolo;
+  // Uma casa livre qualquer (sorteada).
+  issae.casaAleatoria = cuidha () {
+    mísera livres = [];
+    disgraça i = 0;
+    arroche (i < 9) {
+      vei (issae.casas[i] === vazio) livres.push(i);
+      i++;
+    }
+    issae.motivo = "jogou solta";
+    arrudeia livres[issae.sortear(livres.length)];
+  };
+
+  // A IA (na interface visual, quem joga é a baiana mascote, e o "motivo" de
+  // cada lance vira o que ela fala). Depende do nível:
+  //   facil   -> joga em qualquer casa livre
+  //   medio   -> ganha se der; bloqueia só metade das vezes; senão, joga solta
+  //   dificil -> ganha se der; sempre bloqueia; senão pega o meio, um canto e
+  //              por fim um lado. Dá pra vencer ameaçando duas linhas de uma vez.
+  issae.escolhaDaIA = cuidha (nivel) {
+    mísera eu = config.times[issae.ia].simbolo, ele = config.times[1 - issae.ia].simbolo;
+    vei (nivel === "facil") arrudeia issae.casaAleatoria();
+
     disgraça casa = issae.casaQueFecha(eu);
     vei (casa !== vazio) { issae.motivo = "ganhou"; arrudeia casa; }
+
     casa = issae.casaQueFecha(ele);
-    vei (casa !== vazio) { issae.motivo = "bloqueou"; arrudeia casa; }
+    vei (casa !== vazio mais (nivel === "dificil" || issae.sortear(2) === 0)) {
+      issae.motivo = "bloqueou";
+      arrudeia casa;
+    }
+    vei (nivel !== "dificil") arrudeia issae.casaAleatoria();
+
     vei (issae.casas[4] === vazio) { issae.motivo = "pegou o meio"; arrudeia 4; }
     mísera preferidas = config.cantos.concat(config.lados);
     disgraça i = 0;
@@ -145,20 +192,25 @@ arroche (t < config.times.length) {
   amostre("Time | " + time.nome + " | " + time.simbolo + " | " + time.cor + " | " + time.apelido + " | " + time.escudo);
   t++;
 }
-amostre("Ba-Vi | modo " + dados.modo + " | " + config.estadio);
+vei (dados.modo === "ia") {
+  amostre("Ba-Vi | modo ia | nível " + NIVEL + " | humano " + config.times[humano].nome + " | " + config.estadio);
+} oxente {
+  amostre("Ba-Vi | modo local | " + config.estadio);
+}
 
-mísera jogo = zerobala Jogo(dados.modo);
+mísera jogo = zerobala Jogo(dados.modo, 1 - humano, semente);
 disgraça j = 0;
-arroche (j < dados.jogadas.length mais !jogo.fim) {
-  // No modo local cada clique é do time da vez; no modo "ia" é sempre o Bahia.
-  vei (dados.modo === "ia" mais jogo.vez !== BAHIA) morreuai;
+arroche (!jogo.fim) {
+  // Contra a IA, quando é a vez dela, ela joga sozinha.
+  vei (dados.modo === "ia" mais jogo.vez === jogo.ia) {
+    mísera casa = jogo.escolhaDaIA(NIVEL);
+    jogo.jogar(casa, "IA " + jogo.motivo);
+    sigacerto;
+  }
+  // Senão, é a vez de uma pessoa: usa o próximo clique (se ainda tiver).
+  vei (j >= dados.jogadas.length) morreuai;
   jogo.jogar(dados.jogadas[j], "jogador");
   j++;
-  // Contra a IA, o Vitória responde sozinho depois de cada jogada válida do Bahia.
-  vei (dados.modo === "ia" mais !jogo.fim mais jogo.vez === VITORIA) {
-    mísera casa = jogo.escolhaDaIA();
-    jogo.jogar(casa, "IA " + jogo.motivo);
-  }
 }
 
 jogo.desenhar();

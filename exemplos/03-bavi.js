@@ -79,17 +79,35 @@ const config = {
 const entrada = require("./entrada.js");
 const dados = entrada({
   modo: "ia",
+  nivel: "dificil",
+  time: 0,
+  semente: 7,
   jogadas: [0, 8, 6, 3]
 });
 const BAHIA = 0, VITORIA = 1;
-function Jogo(modo) {
+const NIVEL = dados.nivel || "dificil";
+let humano = BAHIA;
+if (dados.time === VITORIA) {
+  humano = VITORIA;
+}
+let semente = Math.floor(Number(dados.semente) || 1);
+if (semente < 1 || semente > 2147483646) {
+  semente = 1;
+}
+function Jogo(modo, ia, semente) {
   this.modo = modo;
+  this.ia = ia;
+  this.semente = semente;
   this.casas = [null, null, null, null, null, null, null, null, null];
   this.vez = BAHIA;
   this.fim = false;
   this.vencedor = null;
   this.linha = null;
   this.motivo = "";
+  this.sortear = function(n) {
+    this.semente = (this.semente * 16807) % 2147483647;
+    return this.semente % n;
+  };
   this.linhaFechada = function() {
     let i = 0;
     while (i < config.linhas.length) {
@@ -125,17 +143,35 @@ function Jogo(modo) {
     }
     return null;
   };
-  this.escolhaDaIA = function() {
-    const eu = config.times[VITORIA].simbolo, ele = config.times[BAHIA].simbolo;
+  this.casaAleatoria = function() {
+    const livres = [];
+    let i = 0;
+    while (i < 9) {
+      if (this.casas[i] === null) {
+        livres.push(i);
+      }
+      i++;
+    }
+    this.motivo = "jogou solta";
+    return livres[this.sortear(livres.length)];
+  };
+  this.escolhaDaIA = function(nivel) {
+    const eu = config.times[this.ia].simbolo, ele = config.times[1 - this.ia].simbolo;
+    if (nivel === "facil") {
+      return this.casaAleatoria();
+    }
     let casa = this.casaQueFecha(eu);
     if (casa !== null) {
       this.motivo = "ganhou";
       return casa;
     }
     casa = this.casaQueFecha(ele);
-    if (casa !== null) {
+    if (casa !== null && (nivel === "dificil" || this.sortear(2) === 0)) {
       this.motivo = "bloqueou";
       return casa;
+    }
+    if (nivel !== "dificil") {
+      return this.casaAleatoria();
     }
     if (this.casas[4] === null) {
       this.motivo = "pegou o meio";
@@ -206,19 +242,24 @@ while (t < config.times.length) {
   console.log("Time | " + time.nome + " | " + time.simbolo + " | " + time.cor + " | " + time.apelido + " | " + time.escudo);
   t++;
 }
-console.log("Ba-Vi | modo " + dados.modo + " | " + config.estadio);
-const jogo = new Jogo(dados.modo);
+if (dados.modo === "ia") {
+  console.log("Ba-Vi | modo ia | nível " + NIVEL + " | humano " + config.times[humano].nome + " | " + config.estadio);
+} else {
+  console.log("Ba-Vi | modo local | " + config.estadio);
+}
+const jogo = new Jogo(dados.modo, 1 - humano, semente);
 let j = 0;
-while (j < dados.jogadas.length && !jogo.fim) {
-  if (dados.modo === "ia" && jogo.vez !== BAHIA) {
+while (!jogo.fim) {
+  if (dados.modo === "ia" && jogo.vez === jogo.ia) {
+    const casa = jogo.escolhaDaIA(NIVEL);
+    jogo.jogar(casa, "IA " + jogo.motivo);
+    continue;
+  }
+  if (j >= dados.jogadas.length) {
     break;
   }
   jogo.jogar(dados.jogadas[j], "jogador");
   j++;
-  if (dados.modo === "ia" && !jogo.fim && jogo.vez === VITORIA) {
-    const casa = jogo.escolhaDaIA();
-    jogo.jogar(casa, "IA " + jogo.motivo);
-  }
 }
 jogo.desenhar();
 if (jogo.vencedor !== null) {

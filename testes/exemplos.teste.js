@@ -33,7 +33,7 @@ const ESPERADO = {
   '03-bavi.bnl': [
     'Time | Bahia | X | #1f5fbf | Esquadrão de Aço | bahia.svg',
     'Time | Vitória | O | #c8102e | Leão da Barra | vitoria.svg',
-    'Ba-Vi | modo ia | Fonte Nova',
+    'Ba-Vi | modo ia | nível dificil | humano Bahia | Fonte Nova',
     'Jogada | Bahia | 0 | jogador',
     'Jogada | Vitória | 4 | IA pegou o meio',
     'Jogada | Bahia | 8 | jogador',
@@ -85,6 +85,42 @@ module.exports = (teste) => {
     assert.ok(saida.includes('Jogada | Vitória | 0 | IA bloqueou'), saida);
     assert.ok(saida.includes('Jogada | Vitória | 8 | IA ganhou'), saida);
     assert.ok(saida.includes('Resultado | vitoria | Vitória | 0,4,8'), saida);
+  });
+  teste('03-bavi: escolhendo o Vitória, a IA (de Bahia) abre o jogo', () => {
+    const saida = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', nivel: 'dificil', time: 1, semente: 5, jogadas: [] } });
+    assert.ok(saida.includes('humano Vitória'), saida);
+    assert.ok(saida.includes('Jogada | Bahia | 4 | IA pegou o meio'), saida);
+    assert.ok(saida.includes('Resultado | andamento | Vitória'), saida);
+  });
+  teste('03-bavi: a mesma semente repete os lances da IA (o programa roda de novo a cada clique)', () => {
+    const entrada = { modo: 'ia', nivel: 'facil', time: 0, semente: 3, jogadas: [4, 0, 8] };
+    const lances = (s) => s.split('\n').filter((l) => l.startsWith('Jogada')).join('\n');
+    const a = rodarBaianol(ler('03-bavi.bnl'), { entrada });
+    assert.strictEqual(lances(rodarBaianol(ler('03-bavi.bnl'), { entrada })), lances(a));
+    assert.ok(a.includes('IA jogou solta'), a);
+    // e uma semente diferente muda o jogo dela (pelo menos em alguma de várias tentativas)
+    const outras = [11, 22, 33, 44].map((s) => lances(rodarBaianol(ler('03-bavi.bnl'), { entrada: { ...entrada, semente: s } })));
+    assert.ok(outras.some((o) => o !== lances(a)), 'a semente não mudou nada');
+  });
+  teste('03-bavi: no fácil a IA nunca bloqueia; no difícil sempre bloqueia', () => {
+    for (let s = 1; s <= 8; s++) {
+      const facil = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', nivel: 'facil', time: 0, semente: s, jogadas: [0, 1] } });
+      assert.ok(!facil.includes('IA bloqueou') && !facil.includes('IA pegou'), facil);
+      const dificil = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', nivel: 'dificil', time: 0, semente: s, jogadas: [0, 1] } });
+      assert.ok(dificil.includes('Jogada | Vitória | 2 | IA bloqueou'), dificil);
+    }
+  });
+  teste('03-bavi: no médio a IA bloqueia às vezes, mas não sempre', () => {
+    let bloqueou = 0;
+    for (let s = 1; s <= 20; s++) {
+      const saida = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', nivel: 'medio', time: 0, semente: s, jogadas: [0, 1] } });
+      if (saida.includes('IA bloqueou')) bloqueou++;
+    }
+    assert.ok(bloqueou > 0 && bloqueou < 20, `bloqueou ${bloqueou} de 20`);
+  });
+  teste('03-bavi: semente inválida não quebra o jogo', () => {
+    const saida = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', nivel: 'medio', time: 0, semente: 'abc', jogadas: [4] } });
+    assert.ok(saida.includes('Jogada | Bahia | 4 | jogador'), saida);
   });
   teste('03-bavi: empate e casa ocupada', () => {
     const empate = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'local', jogadas: [0, 1, 2, 4, 3, 5, 7, 6, 8] } });

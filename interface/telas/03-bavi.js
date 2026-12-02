@@ -2,14 +2,17 @@
 // TELA DO PROGRAMA 3: Ba-Vi, o jogo da velha do clássico baiano
 // ============================================================================
 // Dois modos:
-//   contra a IA -> você é o Bahia e quem joga de Vitória é a BAIANA (a mascote),
-//                  que vai comentando cada lance dela no balão
+//   contra a IA -> a pessoa escolhe o time (Bahia ou Vitória) e o nível
+//                  (fácil, médio ou difícil); quem joga com o outro time é a
+//                  BAIANA (a mascote), que vai comentando cada lance dela
 //   dois jogadores -> duas pessoas se revezando no mesmo computador
 //
-// A cada clique numa casa, a tela manda { modo, jogadas } e o 03-bavi.bnl roda
-// de novo no Node.js: é ele que aplica as jogadas, escolhe o lance da IA (e diz
-// o motivo), confere quem fechou uma linha e imprime o resultado. A tela só lê:
-//   Time | Bahia | X | #1f5fbf | Esquadrão de Aço
+// A cada clique, a tela manda { modo, nivel, time, semente, jogadas } e o
+// 03-bavi.bnl roda de novo no Node.js: é ele que aplica as jogadas, escolhe o
+// lance da IA (e diz o motivo), confere quem fechou uma linha e imprime o
+// resultado. A "semente" muda a cada partida, pra IA não jogar sempre igual.
+// A tela só lê:
+//   Time | Bahia | X | #1f5fbf | Esquadrão de Aço | bahia.svg
 //   Jogada | Vitória | 4 | IA pegou o meio
 //   Tabuleiro | X.OXO.XOX
 //   Resultado | vitoria | Bahia | 0,3,6
@@ -21,19 +24,30 @@
     'pegou o meio': ['Vou ficar com o meio, que é o melhor lugar da Fonte Nova.', 'O meio é meu, meu rei! Quem manda no meio manda no jogo.'],
     'pegou um canto': ['Vou de canto, quietinha...', 'Esse canto aqui tava dando sopa. É meu!'],
     'pegou um lado': ['Fico com esse lado aqui, visse?', 'Vou pela lateral, igual ponta veloz.'],
+    'jogou solta': ['Vou aqui, ó... sem pensar muito.', 'Essa aqui tá boa, eu acho!', 'Fui no olhômetro, visse?'],
     bloqueou: ['Achou que ia passar, foi? Bloqueei!', 'Ó paí, ó! Fechei tua linha, véi.', 'Aqui não, painho! Zagueira de respeito.'],
   };
+  // {time} = o time de quem joga; {ia} = o time da baiana.
   const FALAS = {
-    comecaIA: ['Modo contra mim! Tu é o Bahia, eu jogo de Vitória. Começa aí.', 'Bora jogar? Tu sai de Bahia, eu fico com o Leão.'],
+    comecaIA: ['Contra mim, é? Escolhe teu time e o nível ali em cima.', 'Bora jogar! Escolhe o time e o nível, que eu fico com o outro.'],
     comecaLocal: ['Modo dois jogadores! O Bahia começa, depois vocês revezam.', 'Ba-Vi de dois! Passa a vez pro parceiro a cada jogada.'],
-    revanche: ['Bora de novo! Tu começa, eu tô de olho.', 'Revanche! Tu é o Bahia e eu sou o Leão.'],
+    novaIA: ['Bora de novo! Tu de {time}, eu de {ia}.', 'Revanche! {time} contra {ia}, valendo!'],
     novaLocal: ['Nova partida! Bahia começa.', 'Zerou o tabuleiro! Bola rolando de novo.'],
-    euGanhei: ['Rugiu o Leão! Ganhei, meu rei. Bora de novo?', 'Deu Vitória! Não fica triste não, a revanche tá aí.'],
-    tuGanhou: ['Ganhou de mim, meu rei! Brocou! Bora, Bahêa...', 'Me pegou com duas ameaças, foi? Jogou bonito, painho!'],
+    time: ['Tu é {time}? Então eu fico com o {ia}!', 'Fechado: tu de {time}, eu de {ia}. Bora!'],
+    euComeco: ['Eu sou o Bahia, então eu começo, visse?', 'O Bahia sai na frente: minha vez primeiro!'],
+    nivel: {
+      facil: ['Fácil? Vou jogar de chinelo, então.', 'Modo fácil: tô só me divertindo, visse?'],
+      medio: ['Médio: vou prestar atenção... às vezes.', 'Nível médio! Às vezes eu cochilo na zaga.'],
+      dificil: ['Difícil? Aí tu vai ver a baiana arretada!', 'Modo difícil: aqui ninguém passa fácil não, painho.'],
+    },
+    euGanhei: ['Ganhei, meu rei! Bora de novo?', 'Deu {ia}! Não fica triste não, a revanche tá aí.', 'Peguei tu! Quer tentar um nível mais fácil?'],
+    tuGanhou: ['Ganhou de mim, meu rei! Brocou!', 'Deu {time}! Jogou bonito, painho!'],
+    tuGanhouDificil: ['Ganhou de mim no difícil?! Tu é craque, meu rei!', 'No difícil? Me pegou com duas ameaças, foi? Respeito!'],
     empateIA: ['Empate! Ninguém passa por mim fácil, visse?', 'Deu velha! Ba-Vi é assim, meu rei.'],
     acabou: ['A partida acabou, meu rei! Clica em "Nova partida".'],
     naoEhTua: ['Calma, é a minha vez! Deixa eu pensar...'],
   };
+  const NIVEIS = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']];
 
   function lerSaida(saida) {
     const r = { times: [], modo: null, jogadas: [], casas: null, resultado: null, recados: [] };
@@ -118,17 +132,40 @@
       .t-bavi h3 { margin: 4px 0 6px; font-size: 14px; }
       .t-bavi .lances { margin: 0; padding-left: 22px; font-size: 13.5px; color: var(--suave); }
       .t-bavi .lances b { color: var(--texto); font-weight: 600; }
+      .t-bavi .opcoes { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 12px; font-size: 13px; color: var(--suave); }
+      .t-bavi .opcoes[hidden] { display: none; }
+      .t-bavi .grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .t-bavi .grupo button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borda); background: var(--editor); color: var(--texto);
+        border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+      .t-bavi .grupo button[aria-pressed="true"] { border-color: var(--dende); background: color-mix(in srgb, var(--dende) 16%, var(--editor)); font-weight: 600; }
+      .t-bavi .mini { width: 20px; height: 20px; display: inline-grid; place-items: center; }
+      .t-bavi .mini img { width: 100%; height: 100%; object-fit: contain; }
+      .t-bavi .mini.sem-imagem { border-radius: 50%; background: var(--cor); color: #fff; font-size: 11px; font-weight: 800; }
       @media (prefers-reduced-motion: reduce) { .t-bavi .peca, .t-bavi .casa.vence .peca { animation: none; } }
     `,
 
     montar(elemento, { esc, rodar, comentar = () => {}, sortear = (l) => l[0] }) {
       let modo = 'ia';
+      let meuTime = 0;            // 0 = Bahia, 1 = Vitória (no modo contra a baiana)
+      let nivel = 'medio';
+      let semente = novaSemente();
       let jogadas = [];
       let ultimo = null;          // a última leitura da saída
       let lancesVistos = 0;       // pra baiana comentar só o lance novo
       let contabilizada = false;  // o resultado já entrou no placar?
-      const placar = { ia: { Bahia: 0, 'Vitória': 0, empates: 0 }, local: { Bahia: 0, 'Vitória': 0, empates: 0 } };
-      const falar = (humor, lista, extra = {}) => comentar({ humor, fala: sortear(lista), ...extra });
+      const placar = { ia: { voce: 0, baiana: 0, empates: 0 }, local: { Bahia: 0, 'Vitória': 0, empates: 0 } };
+
+      // Semente nova a cada partida: a IA "sorteia" diferente, mas o programa,
+      // rodando de novo a cada clique, repete os lances antigos dela.
+      function novaSemente() { return 1 + Math.floor(Math.random() * 2147483645); }
+
+      // Nomes dos times (do programa, depois da primeira execução).
+      const nomes = () => (ultimo ? ultimo.times.map((x) => x.nome) : ['Bahia', 'Vitória']);
+      const vars = () => ({ time: nomes()[meuTime], ia: nomes()[1 - meuTime] });
+      const falar = (humor, lista, extra = {}) => {
+        const v = vars();
+        comentar({ humor, fala: sortear(lista).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), ...extra });
+      };
 
       elemento.innerHTML = `
         <div class="t-bavi">
@@ -139,6 +176,7 @@
             </div>
             <button type="button" class="btn" data-acao="nova">Nova partida</button>
           </div>
+          <div class="opcoes" data-opcoes></div>
           <div class="placar" data-placar></div>
           <p class="status" data-status aria-live="polite"></p>
           <div class="campo"><div class="grade" data-grade></div></div>
@@ -147,11 +185,14 @@
         </div>`;
       const $ = (s) => elemento.querySelector(s);
 
+      const enviar = () => rodar({ modo, nivel, time: meuTime, semente, jogadas });
+
       function novaPartida() {
         jogadas = [];
         lancesVistos = 0;
         contabilizada = false;
-        rodar({ modo, jogadas });
+        semente = novaSemente();
+        enviar();
       }
 
       elemento.addEventListener('click', (e) => {
@@ -163,8 +204,24 @@
           novaPartida();
           return;
         }
+        const botaoTime = e.target.closest('[data-time]');
+        if (botaoTime) {
+          if (Number(botaoTime.dataset.time) === meuTime) return;
+          meuTime = Number(botaoTime.dataset.time);
+          falar('ok', meuTime === 1 ? [sortear(FALAS.time) + ' ' + sortear(FALAS.euComeco)] : FALAS.time);
+          novaPartida();
+          return;
+        }
+        const botaoNivel = e.target.closest('[data-nivel]');
+        if (botaoNivel) {
+          if (botaoNivel.dataset.nivel === nivel) return;
+          nivel = botaoNivel.dataset.nivel;
+          falar(nivel === 'dificil' ? 'ok' : 'parada', FALAS.nivel[nivel]);
+          novaPartida();
+          return;
+        }
         if (e.target.closest('[data-acao="nova"]')) {
-          falar('parada', modo === 'ia' ? FALAS.revanche : FALAS.novaLocal);
+          falar('parada', modo === 'ia' ? FALAS.novaIA : FALAS.novaLocal);
           novaPartida();
           return;
         }
@@ -172,12 +229,12 @@
         if (!casa || !ultimo) return;
         if (ultimo.resultado && ultimo.resultado.tipo !== 'andamento') { falar('pensando', FALAS.acabou); return; }
         if (casa.classList.contains('ocupada')) return;   // casa já tem escudo: não faz nada
-        if (modo === 'ia' && ultimo.resultado && ultimo.resultado.vez !== ultimo.times[0].nome) { falar('pensando', FALAS.naoEhTua); return; }
+        if (modo === 'ia' && ultimo.resultado && ultimo.resultado.vez !== nomes()[meuTime]) { falar('pensando', FALAS.naoEhTua); return; }
         jogadas.push(Number(casa.dataset.casa));
-        rodar({ modo, jogadas });
+        enviar();
       });
 
-      rodar({ modo, jogadas });
+      enviar();
 
       return {
         mostrar(saida) {
@@ -188,11 +245,12 @@
             return;
           }
           ultimo = r;
-          const time = Object.fromEntries(r.times.map((t) => [t.nome, t]));
-          const doSimbolo = Object.fromEntries(r.times.map((t) => [t.simbolo, t]));
+          const time = Object.fromEntries(r.times.map((x) => [x.nome, x]));
+          const doSimbolo = Object.fromEntries(r.times.map((x) => [x.simbolo, x]));
           const [bahia, vitoria] = r.times;
           const contraIA = modo === 'ia';
-          const quem = (t) => (contraIA ? (t === bahia ? 'Você' : 'A baiana') : t.nome);
+          const eu = r.times[meuTime];
+          const quem = (x) => (contraIA ? (x === eu ? 'Você' : 'A baiana') : x.nome);
           const res = r.resultado || { tipo: 'andamento', vez: bahia.nome };
 
           // ---- a baiana comenta o lance novo dela e o fim da partida ----
@@ -202,60 +260,83 @@
           const acabou = res.tipo !== 'andamento';
           if (acabou && !contabilizada) {
             contabilizada = true;
-            if (res.tipo === 'vitoria') placar[modo][res.time]++;
-            else placar[modo].empates++;
-            if (contraIA && res.tipo === 'vitoria' && res.time === vitoria.nome) falar('ok', FALAS.euGanhei, { fitinhas: true, treme: false });
-            else if (contraIA && res.tipo === 'vitoria') falar('ok', FALAS.tuGanhou, { fitinhas: true });
-            else if (contraIA) falar('pensando', FALAS.empateIA);
-            else if (res.tipo === 'vitoria') comentar({ humor: 'ok', fala: r.recados[r.recados.length - 1] || `Deu ${res.time}!`, fitinhas: true });
-            else comentar({ humor: 'pensando', fala: r.recados[r.recados.length - 1] || 'Deu empate!' });
-          } else if (lanceDaIA && FALA_DA_IA[lanceDaIA.motivo.slice(3)]) {
+            if (contraIA) {
+              if (res.tipo === 'empate') { placar.ia.empates++; falar('pensando', FALAS.empateIA); }
+              else if (res.time === eu.nome) {
+                placar.ia.voce++;
+                falar('ok', nivel === 'dificil' ? FALAS.tuGanhouDificil : FALAS.tuGanhou, { fitinhas: true });
+              } else { placar.ia.baiana++; falar('ok', FALAS.euGanhei, { fitinhas: true, treme: false }); }
+            } else if (res.tipo === 'vitoria') {
+              placar.local[res.time]++;
+              comentar({ humor: 'ok', fala: r.recados[r.recados.length - 1] || `Deu ${res.time}!`, fitinhas: true });
+            } else {
+              placar.local.empates++;
+              comentar({ humor: 'pensando', fala: r.recados[r.recados.length - 1] || 'Deu empate!' });
+            }
+          } else if (lanceDaIA && jogadas.length > 0 && FALA_DA_IA[lanceDaIA.motivo.slice(3)]) {
+            // (o primeiro lance dela, quando ela abre de Bahia, já foi anunciado na troca de time)
             falar(lanceDaIA.motivo === 'IA bloqueou' ? 'ok' : 'parada', FALA_DA_IA[lanceDaIA.motivo.slice(3)]);
           }
 
+          // ---- time e nível (só contra a baiana) ----
+          $('[data-opcoes]').hidden = !contraIA;
+          if (contraIA) {
+            $('[data-opcoes]').innerHTML = `
+              <div class="grupo" role="group" aria-label="Teu time"><span>Teu time:</span>
+                ${r.times.map((x, i) => `<button type="button" data-time="${i}" aria-pressed="${i === meuTime}">${escudoHtml(x, 'mini', esc)}${esc(x.nome)}</button>`).join('')}
+              </div>
+              <div class="grupo" role="group" aria-label="Nível da baiana"><span>Nível:</span>
+                ${NIVEIS.map(([n, rotulo]) => `<button type="button" data-nivel="${n}" aria-pressed="${n === nivel}">${rotulo}</button>`).join('')}
+              </div>`;
+            fichaSeFalhar($('[data-opcoes]'));
+          }
+
           // ---- placar ----
-          const p = placar[modo];
-          const ladoHtml = (t, dir) => `
-            <div class="lado${dir ? ' dir' : ''}" style="--cor: ${esc(t.cor)}">
-              ${escudoHtml(t, 'escudo', esc)}
-              <div><b>${esc(quem(t))}</b><small>${esc(contraIA ? t.nome : t.apelido)}</small></div>
+          const contagem = (x) => (contraIA ? (x === eu ? placar.ia.voce : placar.ia.baiana) : placar.local[x.nome]);
+          const empates = contraIA ? placar.ia.empates : placar.local.empates;
+          const ladoHtml = (x, dir) => `
+            <div class="lado${dir ? ' dir' : ''}" style="--cor: ${esc(x.cor)}">
+              ${escudoHtml(x, 'escudo', esc)}
+              <div><b>${esc(quem(x))}</b><small>${esc(contraIA ? x.nome : x.apelido)}</small></div>
             </div>`;
           $('[data-placar]').innerHTML = ladoHtml(bahia, false)
-            + `<div class="gols">${p[bahia.nome]} x ${p[vitoria.nome]}<small>${p.empates} empate${p.empates === 1 ? '' : 's'}</small></div>`
+            + `<div class="gols">${contagem(bahia)} x ${contagem(vitoria)}<small>${empates} empate${empates === 1 ? '' : 's'}</small></div>`
             + ladoHtml(vitoria, true);
           fichaSeFalhar($('[data-placar]'));
 
           // ---- status ----
           let status;
-          if (res.tipo === 'vitoria') status = contraIA ? (res.time === bahia.nome ? 'Tu ganhou da baiana! 🏆' : 'A baiana ganhou! 🦁') : `Deu ${res.time}! 🏆`;
+          if (res.tipo === 'vitoria') status = contraIA ? (res.time === eu.nome ? 'Tu ganhou da baiana! 🏆' : 'A baiana ganhou! 💃') : `Deu ${res.time}! 🏆`;
           else if (res.tipo === 'empate') status = 'Deu velha: empate!';
-          else status = contraIA ? 'Tua vez: clica numa casa' : `Vez do ${res.vez}`;
+          else if (contraIA) status = res.vez === eu.nome ? 'Tua vez: clica numa casa' : 'Vez da baiana...';
+          else status = `Vez do ${res.vez}`;
           $('[data-status]').textContent = status;
 
           // ---- tabuleiro ----
           const ultimaCasa = r.jogadas.length ? r.jogadas[r.jogadas.length - 1].casa : null;
           const linha = res.tipo === 'vitoria' ? res.linha : [];
           $('[data-grade]').innerHTML = r.casas.map((s, i) => {
-            const t = doSimbolo[s];
+            const x = doSimbolo[s];
             // Casa ocupada ou partida acabada fica "travada" (sem efeito de clique),
             // mas não desativada: assim o clique ainda chega e a baiana pode avisar.
-            const classes = ['casa', t ? 'ocupada' : '', t || acabou ? 'travada' : '', i === ultimaCasa ? 'ultima' : '', linha.includes(i) ? 'vence' : '']
+            const classes = ['casa', x ? 'ocupada' : '', x || acabou ? 'travada' : '', i === ultimaCasa ? 'ultima' : '', linha.includes(i) ? 'vence' : '']
               .filter(Boolean).join(' ');
-            const rotulo = t ? `Casa ${i}: ${t.nome}` : `Casa ${i}, livre`;
-            return `<button type="button" class="${classes}" data-casa="${i}" aria-label="${esc(rotulo)}"${t || acabou ? ' aria-disabled="true"' : ''}>`
-              + (t ? escudoHtml(t, 'peca', esc) : `<span class="num">${i}</span>`)
+            const rotulo = x ? `Casa ${i}: ${x.nome}` : `Casa ${i}, livre`;
+            return `<button type="button" class="${classes}" data-casa="${i}" aria-label="${esc(rotulo)}"${x || acabou ? ' aria-disabled="true"' : ''}>`
+              + (x ? escudoHtml(x, 'peca', esc) : `<span class="num">${i}</span>`)
               + '</button>';
           }).join('');
           fichaSeFalhar($('[data-grade]'));
 
           // ---- lances ----
+          const quemComeca = contraIA ? (meuTime === 0 ? 'Tu começa de Bahia!' : 'A baiana começa de Bahia.') : 'O Bahia começa!';
           $('[data-lances]').innerHTML = r.jogadas.length
             ? r.jogadas.map((j) => {
-              const t = time[j.time] || bahia;
+              const x = time[j.time] || bahia;
               const motivo = j.motivo.startsWith('IA ') ? ` (${esc(j.motivo.slice(3))})` : '';
-              return `<li><b>${esc(quem(t))}</b> na casa ${j.casa}${motivo}</li>`;
+              return `<li><b>${esc(quem(x))}</b> na casa ${j.casa}${motivo}</li>`;
             }).join('')
-            : `<li>Nenhum lance ainda. ${contraIA ? 'Tu começa de Bahia!' : 'O Bahia começa!'}</li>`;
+            : `<li>Nenhum lance ainda. ${quemComeca}</li>`;
         },
       };
     },
