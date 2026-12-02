@@ -26,8 +26,8 @@
     abrir: {
       '01-notas.bnl': ['Esse é o boletim da UNIFACS. Lança umas notas aí na tela!', 'Boletim na área! Bota o nome e as notas que o programa calcula a média.'],
       '02-salvadorcard.bnl': ['Bora pegar o busão? Escolhe o destino e vai, meu rei.', 'SalvadorCard carregado! Só não vai na paleta, hein.'],
-      '03-acaraje.bnl': ['Chega mais na barraca! Monta teu pedido no cardápio.', 'Acarajé quentinho saindo! Monta o pedido aí, meu rei.'],
-      'cardapio.bjson': ['Isso aqui é BaiaNON: JSON com sotaque baiano.', 'Olha o cardápio em BaiaNON! rebocado, aonde e vazio no lugar de true, false e null.'],
+      '03-bavi.bnl': ['Ba-Vi na Fonte Nova! Escolhe o modo e bora jogar.', 'É clássico, meu rei! Tu joga de Bahia contra mim?'],
+      'bavi.bjson': ['Isso aqui é BaiaNON: a configuração do Ba-Vi, com os times e as linhas que fecham o jogo.', 'Olha o Ba-Vi em BaiaNON! rebocado, aonde e vazio no lugar de true, false e null.'],
       'novo.bnl': ['Folha em branco! Escreve teu programa em baianês e aperta Rodar.', 'Programa novo, vida nova! Começa com um amostre("oi"); pra esquentar.'],
       outro: ['Abriu {arquivo}, meu rei. Bora ver o que ele faz.'],
     },

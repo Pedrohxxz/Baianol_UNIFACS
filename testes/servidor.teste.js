@@ -52,8 +52,18 @@ module.exports = (teste) => {
     assert.strictEqual(falas.status, 200);
     assert.ok(falas.texto.includes('FalasMascote'));
     const ex = await pedir('GET', '/api/exemplos');
-    assert.deepStrictEqual(ex.corpo.map((a) => a.nome), ['01-notas.bnl', '02-salvadorcard.bnl', '03-acaraje.bnl', 'cardapio.bjson']);
+    assert.deepStrictEqual(ex.corpo.map((a) => a.nome), ['01-notas.bnl', '02-salvadorcard.bnl', '03-bavi.bnl', 'bavi.bjson']);
     assert.ok(ex.corpo[0].tela);
+  });
+
+  teste('entrega os escudos do Ba-Vi (e só imagens da pasta deles)', async () => {
+    const bahia = await pedir('GET', '/escudos/bahia.svg');
+    assert.strictEqual(bahia.status, 200);
+    assert.ok(bahia.texto.startsWith('<svg'));
+    assert.strictEqual((await pedir('GET', '/escudos/vitoria.svg')).status, 200);
+    assert.strictEqual((await pedir('GET', '/escudos/nao-existe.svg')).status, 404);
+    assert.strictEqual((await pedir('GET', '/escudos/../servidor.js')).status, 404);
+    assert.strictEqual((await pedir('GET', '/escudos/bahia.js')).status, 404);
   });
 
   teste('rodar um programa certo', async () => {

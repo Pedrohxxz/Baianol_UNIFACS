@@ -1,0 +1,174 @@
+// Programa 3: Ba-Vi, o jogo da velha do clássico baiano
+// Mostra: traga (BaiaNON e módulo), cuidha como construtor, issae (this),
+//         zerobala (new), vazio (null), listas, laços aninhados e uma IA simples
+//
+// Dois modos:
+//   "ia"    -> você é o Bahia (X) e o Vitória (O) joga sozinho
+//   "local" -> duas pessoas se revezando no mesmo computador
+// As jogadas vêm de entrada(...): pela linha de comando é a partida de exemplo
+// abaixo; pela interface visual, são os cliques no tabuleiro. Os times, as
+// cores e as linhas que fecham o jogo vêm do bavi.bjson.
+//
+// As casas do tabuleiro são numeradas assim:   0 | 1 | 2
+//                                              3 | 4 | 5
+//                                              6 | 7 | 8
+
+traga config de "./bavi.bjson";
+traga entrada de "./entrada.js";
+
+mísera dados = entrada({
+  modo: "ia",
+  jogadas: [0, 8, 6, 3]   // as jogadas do Bahia; no modo "ia" o Vitória responde sozinho
+});
+
+mísera BAHIA = 0, VITORIA = 1;   // posição de cada time em config.times
+
+cuidha Jogo(modo) {
+  issae.modo = modo;
+  issae.casas = [vazio, vazio, vazio, vazio, vazio, vazio, vazio, vazio, vazio];
+  issae.vez = BAHIA;          // o Bahia sempre começa
+  issae.fim = aonde;
+  issae.vencedor = vazio;     // o time que ganhou (ou vazio)
+  issae.linha = vazio;        // a linha que fechou o jogo (ou vazio)
+  issae.motivo = "";          // por que a IA escolheu a última casa
+
+  // Alguém fechou uma linha? Devolve a linha ou vazio.
+  issae.linhaFechada = cuidha () {
+    disgraça i = 0;
+    arroche (i < config.linhas.length) {
+      mísera l = config.linhas[i];
+      mísera a = issae.casas[l[0]];
+      vei (a !== vazio mais a === issae.casas[l[1]] mais a === issae.casas[l[2]]) arrudeia l;
+      i++;
+    }
+    arrudeia vazio;
+  };
+
+  issae.cheio = cuidha () {
+    arrudeia issae.casas.indexOf(vazio) === -1;
+  };
+
+  // A casa que fecharia uma linha pro símbolo s: uma linha com 2 casas dele
+  // e a terceira livre. Se não tiver, vazio.
+  issae.casaQueFecha = cuidha (s) {
+    disgraça i = 0;
+    arroche (i < config.linhas.length) {
+      mísera l = config.linhas[i];
+      disgraça meus = 0, livre = vazio, k = 0;
+      arroche (k < 3) {
+        vei (issae.casas[l[k]] === s) meus++;
+        opaí (issae.casas[l[k]] === vazio) livre = l[k];
+        k++;
+      }
+      vei (meus === 2 mais livre !== vazio) arrudeia livre;
+      i++;
+    }
+    arrudeia vazio;
+  };
+
+  // A IA do Vitória (na interface visual, quem joga é a baiana mascote, e o
+  // "motivo" de cada lance vira o que ela fala). Em ordem de prioridade:
+  //   1. se dá pra ganhar, ganha     2. se o Bahia vai ganhar, bloqueia
+  //   3. pega o meio                 4. pega um canto, depois um lado
+  // Ela é boa, mas dá pra vencer: o truque é ameaçar duas linhas de uma vez.
+  issae.escolhaDaIA = cuidha () {
+    mísera eu = config.times[VITORIA].simbolo, ele = config.times[BAHIA].simbolo;
+    disgraça casa = issae.casaQueFecha(eu);
+    vei (casa !== vazio) { issae.motivo = "ganhou"; arrudeia casa; }
+    casa = issae.casaQueFecha(ele);
+    vei (casa !== vazio) { issae.motivo = "bloqueou"; arrudeia casa; }
+    vei (issae.casas[4] === vazio) { issae.motivo = "pegou o meio"; arrudeia 4; }
+    mísera preferidas = config.cantos.concat(config.lados);
+    disgraça i = 0;
+    arroche (i < preferidas.length) {
+      vei (issae.casas[preferidas[i]] === vazio) {
+        issae.motivo = "pegou um lado";
+        vei (config.cantos.indexOf(preferidas[i]) !== -1) issae.motivo = "pegou um canto";
+        arrudeia preferidas[i];
+      }
+      i++;
+    }
+    arrudeia vazio;
+  };
+
+  // Faz a jogada do time da vez. Jogada que não vale é avisada e ignorada.
+  issae.jogar = cuidha (casa, motivo) {
+    vei (issae.fim) {
+      amostre("Oxe! A partida já acabou, a casa " + casa + " não vale.");
+      arrudeia aonde;
+    }
+    vei (casa < 0 || casa > 8 || issae.casas[casa] !== vazio) {
+      amostre("Oxe! A casa " + casa + " não existe ou já tá ocupada.");
+      arrudeia aonde;
+    }
+    mísera time = config.times[issae.vez];
+    issae.casas[casa] = time.simbolo;
+    amostre("Jogada | " + time.nome + " | " + casa + " | " + motivo);
+
+    mísera linha = issae.linhaFechada();
+    vei (linha !== vazio) {
+      issae.fim = rebocado;
+      issae.vencedor = time;
+      issae.linha = linha;
+    } opaí (issae.cheio()) {
+      issae.fim = rebocado;
+    } oxente {
+      issae.vez = 1 - issae.vez;
+    }
+    arrudeia rebocado;
+  };
+
+  // Imprime o tabuleiro numa linha (pra tela ler) e desenhado (pro terminal).
+  issae.desenhar = cuidha () {
+    disgraça texto = "", i = 0;
+    arroche (i < 9) {
+      disgraça s = issae.casas[i];
+      vei (s === vazio) s = ".";
+      texto += s;
+      i++;
+    }
+    amostre("Tabuleiro | " + texto);
+    disgraça l = 0;
+    arroche (l < 3) {
+      amostre("   " + texto[l * 3] + " | " + texto[l * 3 + 1] + " | " + texto[l * 3 + 2]);
+      vei (l < 2) amostre("  ---+---+---");
+      l++;
+    }
+  };
+}
+
+// ---------------- a partida ----------------
+
+disgraça t = 0;
+arroche (t < config.times.length) {
+  mísera time = config.times[t];
+  amostre("Time | " + time.nome + " | " + time.simbolo + " | " + time.cor + " | " + time.apelido + " | " + time.escudo);
+  t++;
+}
+amostre("Ba-Vi | modo " + dados.modo + " | " + config.estadio);
+
+mísera jogo = zerobala Jogo(dados.modo);
+disgraça j = 0;
+arroche (j < dados.jogadas.length mais !jogo.fim) {
+  // No modo local cada clique é do time da vez; no modo "ia" é sempre o Bahia.
+  vei (dados.modo === "ia" mais jogo.vez !== BAHIA) morreuai;
+  jogo.jogar(dados.jogadas[j], "jogador");
+  j++;
+  // Contra a IA, o Vitória responde sozinho depois de cada jogada válida do Bahia.
+  vei (dados.modo === "ia" mais !jogo.fim mais jogo.vez === VITORIA) {
+    mísera casa = jogo.escolhaDaIA();
+    jogo.jogar(casa, "IA " + jogo.motivo);
+  }
+}
+
+jogo.desenhar();
+vei (jogo.vencedor !== vazio) {
+  amostre("Resultado | vitoria | " + jogo.vencedor.nome + " | " + jogo.linha.join(","));
+  amostre(jogo.vencedor.grito);
+} opaí (jogo.fim) {
+  amostre("Resultado | empate");
+  amostre(config.empate);
+} oxente {
+  amostre("Resultado | andamento | " + config.times[jogo.vez].nome);
+  amostre("Vez do " + config.times[jogo.vez].nome + ".");
+}

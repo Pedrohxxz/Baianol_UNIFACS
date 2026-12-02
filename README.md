@@ -20,7 +20,7 @@ Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do t
 - para cada exemplo, uma aba **Tela** com uma interface interativa do programa:
   - **Boletim:** lançar alunos e notas, tirar alunos da turma;
   - **SalvadorCard:** escolher o destino, pegar ônibus ou metrô, recarregar e deixar o tempo passar ao longo do dia;
-  - **Acarajé:** montar o pedido com + e − no cardápio, pedir algo que não tem, trocar o nome do cliente;
+  - **Ba-Vi:** jogo da velha do clássico baiano, em dois modos. Contra a IA, quem joga de Vitória é a própria baiana, que comenta cada lance dela ("Achou que ia passar, foi? Bloqueei!"). No modo de dois jogadores, Bahia e Vitória se revezam no mesmo computador. Tem placar da sessão e destaque na linha vencedora. As peças são os escudos dos dois clubes (em [`interface/escudos/`](interface/escudos/), indicados no `bavi.bjson`). Os escudos são marcas do Esporte Clube Bahia e do Esporte Clube Vitória, usados aqui só para fins acadêmicos; os arquivos SVG foram obtidos no site footylogos;
 - uma **mascote**, a baiana de acarajé de [`interface/mascote.js`](interface/mascote.js), que comenta tudo em baianês:
   - cumprimenta conforme a hora do dia e apresenta cada programa;
   - tem uma fala própria para cada tipo de erro, com a mensagem técnica embaixo e um atalho para a linha;
@@ -43,7 +43,7 @@ node bin/baianol.js rodar      exemplos/01-notas.bnl     # transpila e executa
 node bin/baianol.js transpilar exemplos/01-notas.bnl     # gera exemplos/01-notas.js
 node bin/baianol.js tokens     exemplos/01-notas.bnl     # mostra a saída do analisador léxico
 node bin/baianol.js arvore     exemplos/01-notas.bnl     # mostra a AST do analisador sintático
-node bin/baianol.js json       exemplos/cardapio.bjson   # converte BaiaNON -> JSON
+node bin/baianol.js json       exemplos/bavi.bjson       # converte BaiaNON -> JSON
 ```
 
 Atalhos: `npm run exemplos` roda os três programas; `npm run build` gera os três `.js`; `npm test` roda os testes.
@@ -124,10 +124,10 @@ A lista completa de erros testados está em [`testes/erros.teste.js`](testes/err
 JSON com sotaque: `rebocado`/`aonde`/`vazio` no lugar de `true`/`false`/`null`, chaves sem aspas, comentários e vírgula sobrando no final são permitidos. Um programa importa direto:
 
 ```
-traga cardapio de "./cardapio.bjson";
+traga config de "./bavi.bjson";
 ```
 
-e o transpilador embute o JSON convertido no `.js` gerado.
+e o transpilador embute o JSON convertido no `.js` gerado. No exemplo, o [`bavi.bjson`](exemplos/bavi.bjson) guarda os times do Ba-Vi (nome, apelido, símbolo, cor e grito da torcida), o estádio e as 8 linhas que fecham o jogo da velha.
 
 ## Exemplo
 

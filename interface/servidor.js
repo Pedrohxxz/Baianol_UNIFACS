@@ -15,6 +15,7 @@
 //   GET  /mascote.js      -> a mascote da página (a baiana que comenta os resultados)
 //   GET  /falas-mascote.js -> o que ela fala
 //   GET  /telas/<nome>.js -> a tela interativa de um exemplo (pasta interface/telas/)
+//   GET  /escudos/<nome>  -> os escudos do Ba-Vi (.svg, .png ou .webp da pasta interface/escudos/)
 //   GET  /api/exemplos    -> os arquivos .bnl e .bjson da pasta exemplos/
 //   GET  /api/lexemas     -> a tabela de palavras reservadas (src/lexemas.js)
 //   POST /api/rodar       -> { fonte, entrada? } => tokens, árvore, JavaScript e saída da execução
@@ -37,6 +38,7 @@ const { PALAVRAS_RESERVADAS } = require('../src/lexemas');
 const PASTA_EXEMPLOS = path.join(__dirname, '..', 'exemplos');
 const PAGINA = path.join(__dirname, 'index.html');
 const PASTA_TELAS = path.join(__dirname, 'telas');
+const PASTA_ESCUDOS = path.join(__dirname, 'escudos');
 const TEMPO_LIMITE_MS = Number(process.env.BAIANOL_TEMPO_LIMITE) || 5000;  // laço infinito é parado depois disso
 const SAIDA_MAXIMA = 200 * 1024;   // programa que imprime sem parar também
 const CORPO_MAXIMO = 1024 * 1024;  // tamanho máximo de um pedido (1 MB)
@@ -219,6 +221,17 @@ async function tratar(req, res) {
     const arquivo = path.join(PASTA_TELAS, tela[1] + '.js');
     if (!fs.existsSync(arquivo)) throw new ErroHttp(404, 'Oxe! Essa tela não existe.');
     return responder(res, 200, fs.readFileSync(arquivo, 'utf8'), 'text/javascript; charset=utf-8');
+  }
+
+  // Os escudos do Ba-Vi (pasta interface/escudos/): mesma regra de nome
+  // simples, e só formatos de imagem.
+  const escudo = req.method === 'GET' && caminho.match(/^\/escudos\/([\w-]+)\.(svg|png|webp)$/);
+  if (escudo) {
+    const arquivo = path.join(PASTA_ESCUDOS, `${escudo[1]}.${escudo[2]}`);
+    if (!fs.existsSync(arquivo)) throw new ErroHttp(404, 'Oxe! Esse escudo não existe.');
+    const tipo = { svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp' }[escudo[2]];
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");  // SVG não roda script
+    return responder(res, 200, fs.readFileSync(arquivo), tipo);
   }
 
   if (!ROTAS[caminho]) throw new ErroHttp(404, 'Oxe! Essa rota não existe.');

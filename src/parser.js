@@ -281,7 +281,7 @@ class Parser {
   }
 
   // ImportStatement ::= "traga" Identifier "de" StringLiteral ";"
-  // Ex.: traga cardapio de "./cardapio.bjson";
+  // Ex.: traga config de "./bavi.bjson";
   importacao() {
     const inicio = this.exigir('IMPORT');
     const nomeTok = this.nome();

@@ -55,11 +55,14 @@ module.exports = (teste) => {
       });
     });
   }
-  teste('cardapio.bjson dos exemplos vira JSON válido', () => {
-    const json = baianonParaJSON(fs.readFileSync(path.join(EXEMPLOS, 'cardapio.bjson'), 'utf8'));
+  teste('bavi.bjson dos exemplos vira JSON válido', () => {
+    const json = baianonParaJSON(fs.readFileSync(path.join(EXEMPLOS, 'bavi.bjson'), 'utf8'));
     const dados = JSON.parse(json);
-    assert.strictEqual(dados.barraca, 'Acarajé da Dinha');
-    assert.strictEqual(dados.itens.length, 4);
-    assert.strictEqual(dados.telefone, null);
+    assert.strictEqual(dados.estadio, 'Fonte Nova');
+    assert.deepStrictEqual(dados.times.map((t) => t.nome), ['Bahia', 'Vitória']);
+    assert.strictEqual(dados.linhas.length, 8);
+    assert.deepStrictEqual(dados.times.map((t) => t.escudo), ['bahia.svg', 'vitoria.svg']);
+    assert.strictEqual(dados.ativo, true);
+    assert.strictEqual(dados.campeao, null);
   });
 };

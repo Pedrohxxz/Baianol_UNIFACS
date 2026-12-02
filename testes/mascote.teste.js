@@ -107,7 +107,7 @@ module.exports = (teste) => {
   });
 
   teste('abertura de cada exemplo (e de arquivo desconhecido)', () => {
-    for (const arquivo of ['01-notas.bnl', '02-salvadorcard.bnl', '03-acaraje.bnl', 'cardapio.bjson', 'novo.bnl']) {
+    for (const arquivo of ['01-notas.bnl', '02-salvadorcard.bnl', '03-bavi.bnl', 'bavi.bjson', 'novo.bnl']) {
       assert.ok(F.FALAS.abrir[arquivo].includes(F.abertura(arquivo)), arquivo);
     }
     assert.strictEqual(F.abertura('meu.bnl'), 'Abriu meu.bnl, meu rei. Bora ver o que ele faz.');

@@ -30,19 +30,25 @@ const ESPERADO = {
     'Resumo | 3 pagas | 2 integrações | gastou R$ 16,80 | sobrou R$ 5,20',
     'Oxe, véi! Recarrega esse cartão antes de amanhã.',
   ],
-  '03-acaraje.bnl': [
-    'Barraca: Acarajé da Dinha - Rio Vermelho',
-    'Cardápio | Acarajé | R$ 12 | apimentado',
-    'Cardápio | Abará | R$ 10 | apimentado',
-    'Cardápio | Cocada | R$ 5 | sem pimenta',
-    'Cardápio | Guaraná | R$ 6 | sem pimenta',
-    'Oxe! Não tem Moqueca no cardápio.',
-    'Pedido de Pedro:',
-    '  2x Acarajé = R$ 24',
-    '  1x Guaraná = R$ 6',
-    'Total: R$ 30',
-    'Sem telefone, tem que ir na paleta mesmo.',
-    '[{"nome":"Acarajé","qtd":2,"subtotal":24},{"nome":"Guaraná","qtd":1,"subtotal":6}]',
+  '03-bavi.bnl': [
+    'Time | Bahia | X | #1f5fbf | Esquadrão de Aço | bahia.svg',
+    'Time | Vitória | O | #c8102e | Leão da Barra | vitoria.svg',
+    'Ba-Vi | modo ia | Fonte Nova',
+    'Jogada | Bahia | 0 | jogador',
+    'Jogada | Vitória | 4 | IA pegou o meio',
+    'Jogada | Bahia | 8 | jogador',
+    'Jogada | Vitória | 2 | IA pegou um canto',
+    'Jogada | Bahia | 6 | jogador',
+    'Jogada | Vitória | 7 | IA bloqueou',
+    'Jogada | Bahia | 3 | jogador',
+    'Tabuleiro | X.OXO.XOX',
+    '   X | . | O',
+    '  ---+---+---',
+    '   X | O | .',
+    '  ---+---+---',
+    '   X | O | X',
+    'Resultado | vitoria | Bahia | 0,3,6',
+    'Bora, Bahêa! Deu Esquadrão!',
   ],
 };
 
@@ -69,11 +75,23 @@ module.exports = (teste) => {
     assert.ok(saida.includes('SalvadorCard de Ana | saldo inicial R$ 5,00'), saida);
     assert.ok(saida.includes('saldo não deu, foi na paleta'), saida);
   });
-  teste('03-acaraje com pedido da tela (nome em minúsculas)', () => {
-    const entrada = { cliente: 'Ana', itens: [{ nome: 'cocada', qtd: 3 }] };
-    const saida = rodarBaianol(ler('03-acaraje.bnl'), { entrada });
-    assert.ok(saida.includes('3x Cocada = R$ 15'), saida);
-    assert.ok(saida.includes('Total: R$ 15'), saida);
+  teste('03-bavi no modo local: o Vitória fecha a diagonal', () => {
+    const saida = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'local', jogadas: [0, 4, 1, 2, 8, 6] } });
+    assert.ok(saida.includes('Resultado | vitoria | Vitória | 2,4,6'), saida);
+    assert.ok(saida.includes('Rugiu o Leão da Barra!'), saida);
+  });
+  teste('03-bavi contra a IA: ela bloqueia e ganha quando o humano vacila', () => {
+    const saida = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'ia', jogadas: [1, 2, 7] } });
+    assert.ok(saida.includes('Jogada | Vitória | 0 | IA bloqueou'), saida);
+    assert.ok(saida.includes('Jogada | Vitória | 8 | IA ganhou'), saida);
+    assert.ok(saida.includes('Resultado | vitoria | Vitória | 0,4,8'), saida);
+  });
+  teste('03-bavi: empate e casa ocupada', () => {
+    const empate = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'local', jogadas: [0, 1, 2, 4, 3, 5, 7, 6, 8] } });
+    assert.ok(empate.includes('Resultado | empate'), empate);
+    const ocupada = rodarBaianol(ler('03-bavi.bnl'), { entrada: { modo: 'local', jogadas: [4, 4] } });
+    assert.ok(ocupada.includes('Oxe! A casa 4 não existe ou já tá ocupada.'), ocupada);
+    assert.ok(ocupada.includes('Resultado | andamento | Vitória'), ocupada);
   });
   teste('entrada inválida cai nos dados de exemplo, com aviso', () => {
     const { compilarPorFase, rodarJs } = require('./ajuda');

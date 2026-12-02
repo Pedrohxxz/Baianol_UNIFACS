@@ -7,8 +7,8 @@
   "scripts": {
     "interface": "node bin/baianol.js interface",
     "test": "node testes/executar.js",
-    "exemplos": "node bin/baianol.js rodar exemplos/01-notas.bnl && node bin/baianol.js rodar exemplos/02-salvadorcard.bnl && node bin/baianol.js rodar exemplos/03-acaraje.bnl",
-    "build": "node bin/baianol.js transpilar exemplos/01-notas.bnl && node bin/baianol.js transpilar exemplos/02-salvadorcard.bnl && node bin/baianol.js transpilar exemplos/03-acaraje.bnl"
+    "exemplos": "node bin/baianol.js rodar exemplos/01-notas.bnl && node bin/baianol.js rodar exemplos/02-salvadorcard.bnl && node bin/baianol.js rodar exemplos/03-bavi.bnl",
+    "build": "node bin/baianol.js transpilar exemplos/01-notas.bnl && node bin/baianol.js transpilar exemplos/02-salvadorcard.bnl && node bin/baianol.js transpilar exemplos/03-bavi.bnl"
   },
   "license": "MIT"
 }

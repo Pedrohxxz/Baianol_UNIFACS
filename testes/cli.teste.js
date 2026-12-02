@@ -92,7 +92,7 @@ module.exports = (teste) => {
   });
 
   teste('.bjson no comando errado sugere o certo', () => {
-    const r = rodarCli(['rodar', 'exemplos/cardapio.bjson']);
+    const r = rodarCli(['rodar', 'exemplos/bavi.bjson']);
     assert.strictEqual(r.codigo, 1);
     assert.ok(r.erros.includes('baianol json'), r.erros);
     const r2 = rodarCli(['json', 'exemplos/01-notas.bnl']);
@@ -100,10 +100,10 @@ module.exports = (teste) => {
     assert.ok(r2.erros.includes('baianol rodar'), r2.erros);
   });
 
-  teste('json converte o cardápio', () => {
-    const r = rodarCli(['json', 'exemplos/cardapio.bjson']);
+  teste('json converte o bavi.bjson', () => {
+    const r = rodarCli(['json', 'exemplos/bavi.bjson']);
     assert.strictEqual(r.codigo, 0, r.erros);
-    assert.strictEqual(JSON.parse(r.saida).bairro, 'Rio Vermelho');
+    assert.strictEqual(JSON.parse(r.saida).estadio, 'Fonte Nova');
   });
 
   teste('transpilar salva o .js e recusa sobrescrever o .bnl', () => {
