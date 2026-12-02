@@ -86,9 +86,10 @@
       .t-comanda .avisos li .btn { margin-left: auto; height: 28px; font-size: 12.5px; }
     `,
 
-    montar(elemento, { esc, dinheiro, rodar }) {
+    montar(elemento, { esc, dinheiro, rodar, comentar }) {
       const dados = structuredClone(EXEMPLO);
       let cardapio = [];  // o último cardápio que o programa imprimiu
+      let faltaramAntes = null;  // itens que não tinham na execução anterior (null = primeira)
 
       // "ABARÁ", "abara" e "Abará" viram a mesma coisa: sem acento e em minúsculas.
       const normalizar = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -146,6 +147,11 @@
         mostrar(saida) {
           const r = lerSaida(saida);
           cardapio = r.cardapio;
+
+          // Pediu algo que não tem: a mascote reclama (só da novidade, não toda vez).
+          const novaFalta = faltaramAntes && r.faltou.find((n) => !faltaramAntes.includes(n));
+          if (novaFalta && comentar) comentar({ humor: 'erro', treme: false, fala: `Oxe! ${novaFalta} aqui não tem não, meu rei.`, detalhe: 'Na barraca só sai o que tá no cardápio' });
+          faltaramAntes = r.faltou;
           const qtdNoPedido = (nome) => (dados.itens.find((it) => normalizar(it.nome) === normalizar(nome)) || { qtd: 0 }).qtd;
 
           elemento.querySelector('[data-menu]').innerHTML = r.fechada

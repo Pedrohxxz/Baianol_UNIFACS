@@ -12,6 +12,7 @@
 //
 // Rotas:
 //   GET  /                -> a página
+//   GET  /mascote.js      -> a mascote da página (a baiana que comenta os resultados)
 //   GET  /telas/<nome>.js -> a tela interativa de um exemplo (pasta interface/telas/)
 //   GET  /api/exemplos    -> os arquivos .bnl e .bjson da pasta exemplos/
 //   GET  /api/lexemas     -> a tabela de palavras reservadas (src/lexemas.js)
@@ -35,6 +36,7 @@ const { PALAVRAS_RESERVADAS } = require('../src/lexemas');
 const PASTA_EXEMPLOS = path.join(__dirname, '..', 'exemplos');
 const PAGINA = path.join(__dirname, 'index.html');
 const PASTA_TELAS = path.join(__dirname, 'telas');
+const MASCOTE = path.join(__dirname, 'mascote.js');
 const TEMPO_LIMITE_MS = Number(process.env.BAIANOL_TEMPO_LIMITE) || 5000;  // laço infinito é parado depois disso
 const SAIDA_MAXIMA = 200 * 1024;   // programa que imprime sem parar também
 const CORPO_MAXIMO = 1024 * 1024;  // tamanho máximo de um pedido (1 MB)
@@ -204,7 +206,7 @@ function requisicaoConfiavel(req) {
 }
 
 // Qual método cada rota aceita (pra responder 405 em vez de 404 quando a rota existe).
-const ROTAS = { '/': 'GET', '/api/exemplos': 'GET', '/api/lexemas': 'GET', '/api/rodar': 'POST', '/api/baianon': 'POST' };
+const ROTAS = { '/': 'GET', '/mascote.js': 'GET', '/api/exemplos': 'GET', '/api/lexemas': 'GET', '/api/rodar': 'POST', '/api/baianon': 'POST' };
 
 async function tratar(req, res) {
   if (!requisicaoConfiavel(req)) throw new ErroHttp(403, 'Oxe! Requisição recusada.');
@@ -225,6 +227,9 @@ async function tratar(req, res) {
   switch (caminho) {
     case '/':
       return responder(res, 200, fs.readFileSync(PAGINA, 'utf8'), 'text/html; charset=utf-8');
+
+    case '/mascote.js':
+      return responder(res, 200, fs.readFileSync(MASCOTE, 'utf8'), 'text/javascript; charset=utf-8');
 
     case '/api/exemplos':
       return responder(res, 200, listarExemplos());

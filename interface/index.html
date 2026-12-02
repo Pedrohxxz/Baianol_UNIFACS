@@ -292,6 +292,8 @@
   </section>
 </main>
 
+<!-- A mascote vem de um arquivo separado. Se ele não carregar, a página funciona igual, só sem ela. -->
+<script src="/mascote.js"></script>
 <script>
 // ============================================================================
 // Utilidades
@@ -447,7 +449,7 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); rodar('manual'); }
 });
 
 // ============================================================================
@@ -473,7 +475,8 @@ function abrir(nome) {
   selecionarAba(telaAtual() ? 'tela' : 'saida');
   atualizarEditor();
   // A tela interativa dispara a primeira execução sozinha, já com os dados dela.
-  if (!montarTela()) rodar();
+  estado.primeiraDaTela = true;
+  if (!montarTela()) rodar('abrir');
 }
 
 $('#arquivo').addEventListener('change', (e) => {
@@ -484,7 +487,7 @@ $('#arquivo').addEventListener('change', (e) => {
   abrir(e.target.value);
 });
 
-$('#rodar').addEventListener('click', rodar);
+$('#rodar').addEventListener('click', () => rodar('manual'));
 
 $('#restaurar').addEventListener('click', () => {
   ed.value = estado.original;
@@ -508,11 +511,16 @@ $('#baixar').addEventListener('click', () => {
 // Manda o código do editor (e os dados da tela, se tiver) e desenha o resultado.
 // Se pedirem pra rodar enquanto outra execução ainda está no ar, guarda o pedido
 // e roda de novo no fim, já com os dados mais novos.
-async function rodar() {
+// "origem" diz quem pediu: 'manual' (botão ou Ctrl+Enter), 'abrir' (acabou de
+// abrir o arquivo) ou 'tela' (um clique na tela interativa). A mascote usa isso
+// pra decidir quando comemorar.
+async function rodar(origem = 'manual') {
   if (!estado.atual) return;
-  if (estado.rodando) { estado.pendente = true; return; }
+  if (estado.rodando) { estado.pendente = origem; return; }
   estado.rodando = true;
   $('#esteira').classList.add('carregando');
+  // Se demorar, a mascote fica pensando (rápido demais, nem aparece).
+  const pensando = setTimeout(() => window.Mascote && Mascote.dizer({ humor: 'pensando', fala: Mascote.sortear(FALAS_MASCOTE.pensando) }), 400);
   const arquivo = estado.atual, fonte = ed.value, baianon = ehBaianon();
   let r;
   try {
@@ -520,6 +528,7 @@ async function rodar() {
   } catch (e) {
     r = { erro: { fase: 'servidor', mensagem: `Oxe! Não consegui falar com o servidor (${e.message}). Ele ainda está rodando no terminal?` } };
   }
+  clearTimeout(pensando);
   r.fonte = fonte;
   r.baianon = baianon;
   estado.rodando = false;
@@ -528,8 +537,76 @@ async function rodar() {
   if (arquivo === estado.atual) {
     estado.ultimo = r;
     renderizarTudo();
+    reagirMascote(r, origem);
   }
-  if (estado.pendente) { estado.pendente = false; rodar(); }
+  if (estado.pendente) { const o = estado.pendente; estado.pendente = false; rodar(o); }
+}
+
+// ============================================================================
+// A mascote (interface/mascote.js): o que ela diz depois de cada execução
+// ============================================================================
+const FALAS_MASCOTE = {
+  pensando: ['Pera aí que tô arrumando o tabuleiro...', 'Deixa eu ver esse dendê aí...', 'Passando pelo léxico, sintático, semântico...'],
+  susto: ['Oxe, meu rei!', 'Vixe Maria!', 'Ô xente!', 'Ê lasqueira!', 'Ave Maria, véi!'],
+  quebrou: ['Aí fedeu!', 'Deu ruim, painho!', 'Eita, quebrou!'],
+  ok: ['Tá rebocado! Rodou que foi uma beleza.', 'Arretado! Pode botar pra rodar no Carnaval.', 'Ó paí, ó! Funcionou de primeira.', 'Massa, véi! Tudo nos conformes.'],
+};
+const ABERTURA_MASCOTE = {
+  '01-notas.bnl': 'Esse é o boletim da UNIFACS. Lança umas notas aí na tela!',
+  '02-salvadorcard.bnl': 'Bora pegar o busão? Escolhe o destino e vai, meu rei.',
+  '03-acaraje.bnl': 'Chega mais na barraca! Monta teu pedido no cardápio.',
+  'cardapio.bjson': 'Isso aqui é BaiaNON: JSON com sotaque baiano.',
+  [NOVO_NOME]: 'Folha em branco! Escreve teu programa em baianês e aperta Rodar.',
+};
+
+function reagirMascote(r, origem) {
+  if (!window.Mascote) return;
+  const erro = erroAtual();
+  const tinhaErro = estado.tinhaErro;
+  estado.tinhaErro = !!erro;
+
+  // Deu erro: sempre avisa, traduzindo a mensagem técnica pro baianês.
+  if (erro) {
+    if (erro.fase === 'execucao') {
+      const parado = r.execucao && r.execucao.parado;
+      Mascote.dizer({
+        humor: 'erro',
+        fala: parado === 'tempo' ? 'Oxe, esse arroche não para nunca! Tive que parar o programa.'
+          : parado ? 'Vixe, o programa desembestou a imprimir e eu parei ele.'
+          : `${Mascote.sortear(FALAS_MASCOTE.quebrou)} O programa quebrou rodando${erro.linha ? ` na linha ${erro.linha}` : ''}.`,
+        detalhe: parado === 'tempo' ? 'Laço infinito?' : erro.mensagem,
+        linha: erro.linha,
+      });
+      return;
+    }
+    const explicacao = erro.mensagem.replace(/^Oxe! /, '').replace(/\s*\(linha \d+, coluna \d+\)$/, '');
+    Mascote.dizer({
+      humor: 'erro',
+      fala: `${Mascote.sortear(FALAS_MASCOTE.susto)} ${explicacao}`,
+      detalhe: `Erro na ${NOME_FASE[erro.fase] || erro.fase}${erro.linha ? `, linha ${erro.linha}` : ''}`,
+      linha: erro.linha,
+      coluna: erro.coluna,
+    });
+    return;
+  }
+
+  // Acabou de abrir o arquivo: apresenta o programa.
+  if (origem === 'abrir') {
+    Mascote.dizer({ humor: 'parada', fala: ABERTURA_MASCOTE[estado.atual] || `Abriu ${estado.atual}, meu rei.` });
+    return;
+  }
+
+  // Rodou pelo botão (ou consertou um erro): comemora com fitinhas.
+  // Cliques na tela não comemoram toda vez; quem comenta ali é a própria tela.
+  if (origem === 'manual' || tinhaErro) {
+    const ex = r.execucao;
+    Mascote.dizer({
+      humor: 'ok',
+      fala: tinhaErro ? 'Agora sim! Consertou, tá rebocado.' : Mascote.sortear(FALAS_MASCOTE.ok),
+      detalhe: r.baianon ? 'O BaiaNON virou JSON direitinho' : `As 5 fases passaram${ex ? `, rodou em ${ex.ms} ms` : ''}`,
+      fitinhas: true,
+    });
+  }
 }
 
 function renderizarTudo() {
@@ -618,7 +695,16 @@ function montarTela() {
   if (!tela) return false;
   const ajuda = {
     esc, dinheiro,
-    rodar: (dados) => { estado.entrada = JSON.parse(JSON.stringify(dados)); rodar(); },
+    rodar: (dados) => {
+      estado.entrada = JSON.parse(JSON.stringify(dados));
+      // A primeira execução da tela é a de quando o arquivo acabou de abrir.
+      const origem = estado.primeiraDaTela ? 'abrir' : 'tela';
+      estado.primeiraDaTela = false;
+      rodar(origem);
+    },
+    // A tela pode pedir pra mascote comentar algo (ex.: "Foi na paleta!").
+    comentar: (dados) => { if (window.Mascote) Mascote.dizer(dados); },
+    sortear: (lista) => (window.Mascote ? Mascote.sortear(lista) : lista[0]),
   };
   try {
     estado.instancia = tela.montar(corpo, ajuda);
@@ -786,6 +872,7 @@ Abra a interface com:  npm run interface</span></div>`;
     document.head.appendChild(estilo);
   }
   renderizarLexemas();
+  if (window.Mascote) Mascote.iniciar({ aoClicarLinha: (linha, coluna) => irPara(linha, coluna, 1) });
   const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl'));
   abrir(primeiro ? primeiro.nome : NOVO_NOME);
 })();

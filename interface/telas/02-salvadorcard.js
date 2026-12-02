@@ -112,14 +112,15 @@
       }
     `,
 
-    montar(elemento, { esc, rodar }) {
-      let dados, relogio, local, fimDoDia;
+    montar(elemento, { esc, rodar, comentar }) {
+      let dados, relogio, local, fimDoDia, eventosVistos;
 
       function novoDia() {
         dados = { dono: 'Pedro', saldoInicial: 12, dia: [] };
         relogio = INICIO_DO_DIA;
         local = 'Pirajá';
         fimDoDia = false;
+        eventosVistos = 0;   // quantas viagens a mascote já comentou
       }
       novoDia();
 
@@ -215,6 +216,14 @@
           const ultimo = r.eventos[r.eventos.length - 1];
           const saldo = ultimo ? ultimo.saldo : (r.saldoInicial || '—');
           fimDoDia = !!ultimo && ultimo.classe === 'paleta';
+
+          // A mascote comenta o que acabou de acontecer (o programa decidiu, ela só fala).
+          if (comentar && ultimo && r.eventos.length > eventosVistos) {
+            if (ultimo.classe === 'paleta') comentar({ humor: 'erro', treme: false, fala: 'Foi na paleta, véi! O saldo não deu pra passagem.', detalhe: 'Fim do dia. Recomeça e recarrega antes, visse?' });
+            else if (ultimo.classe === 'integra') comentar({ humor: 'ok', fala: 'Integração de graça! Aproveitou bem, painho.' });
+            else if (ultimo.classe === 'recarga') comentar({ humor: 'parada', fala: `Recarregou! Agora o cartão tem ${ultimo.saldo}.` });
+          }
+          eventosVistos = r.eventos.length;
 
           $('[data-saldo]').textContent = saldo;
           $('[data-dono]').textContent = r.dono || '';

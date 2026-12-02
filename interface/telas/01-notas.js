@@ -63,8 +63,9 @@
       .t-boletim .situacao span { color: var(--suave); }
     `,
 
-    montar(elemento, { esc, rodar }) {
+    montar(elemento, { esc, rodar, comentar }) {
       let alunos = structuredClone(EXEMPLO);
+      let ultimoLancado = null;   // o aluno que acabou de entrar (pra mascote comentar)
 
       elemento.innerHTML = `
         <div class="t-boletim">
@@ -98,6 +99,7 @@
           return;
         }
         alunos.push({ nome, notas });
+        ultimoLancado = nome;
         form.reset();
         form.elements.nome.focus();
         rodar(alunos);
@@ -121,6 +123,17 @@
             .map((l) => l.trim().match(LINHA))
             .filter(Boolean)
             .map((m) => ({ nome: m[1], media: Number(m[2]), situacao: m[3].trim(), comentario: m[4] }));
+
+          // A mascote comenta o resultado de quem acabou de ser lançado
+          // (a situação quem decide é o programa Baianol#, a tela só repassa).
+          const novo = ultimoLancado && resultado.slice().reverse().find((a) => a.nome === ultimoLancado);
+          ultimoLancado = null;
+          if (novo && comentar) {
+            const m = novo.media.toFixed(1);
+            if (novo.situacao.startsWith('Aprovado')) comentar({ humor: 'ok', fala: `Passou, ${novo.nome}! Média ${m}, tá rebocado!`, fitinhas: true });
+            else if (novo.situacao.startsWith('Final')) comentar({ humor: 'pensando', fala: `Vixe, ${novo.nome} vai pra final com ${m}... se assunte!` });
+            else comentar({ humor: 'erro', treme: false, some: true, fala: `Aí fedeu pra ${novo.nome}: média ${m}. Semestre que vem tem mais!` });
+          }
 
           const aprovados = resultado.filter((a) => a.situacao.startsWith('Aprovado')).length;
           const mediaTurma = resultado.reduce((s, a) => s + a.media, 0) / (resultado.length || 1);
