@@ -193,15 +193,31 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .chip { font-size: 12.5px; padding: 3px 10px; border-radius: 99px; background: var(--fundo); border: 1px solid var(--borda); }
 
-  /* árvore sintática */
-  .arvore { font: 13px/1.7 var(--mono); }
-  .arvore details { padding-left: 18px; border-left: 1px dashed var(--borda); margin-left: 4px; }
-  .arvore > details { border-left: 0; padding-left: 0; margin-left: 0; }
-  .arvore summary { cursor: pointer; margin-left: -14px; list-style-position: outside; }
-  .arvore .folha { padding-left: 4px; }
-  .arvore .no { color: var(--azul); font-weight: 700; }
-  .arvore .chave { color: var(--suave); }
-  .arvore .val { color: var(--verde); }
+  /* árvore sintática, no estilo YAML: uma linha por nó, com linhas-guia */
+  .arvore, .arvore ul { list-style: none; margin: 0; padding: 0; }
+  .arvore { font: 13px/1.5 var(--mono); }
+  .arvore ul { margin-left: 11px; padding-left: 14px; border-left: 1px solid var(--borda); }
+  .arvore li { position: relative; }
+  .arvore ul > li::before { content: ""; position: absolute; left: -14px; top: 0.85em; width: 11px; border-top: 1px solid var(--borda); }
+  .arvore ul > li:last-child::after { content: ""; position: absolute; left: -15px; top: calc(0.85em + 1px); bottom: 0; width: 3px; background: var(--painel); }
+  .arvore summary { list-style: none; }
+  .arvore summary::-webkit-details-marker { display: none; }
+  .arvore .no { display: flex; align-items: baseline; gap: 7px; padding: 1px 8px 1px 4px; margin: 1px 0; border-radius: 6px; cursor: pointer; white-space: nowrap; width: max-content; max-width: 100%; }
+  .arvore .no:hover { background: var(--selecao); }
+  .arvore .seta { display: inline-block; width: 10px; flex: none; color: var(--suave); font-size: 10px; transition: transform .15s; }
+  .arvore details[open] > summary .seta { transform: rotate(90deg); }
+  .arvore .campo { color: var(--suave); font-size: 12px; }
+  .arvore .titulo { font-weight: 700; }
+  .arvore .detalhe { color: var(--texto); overflow: hidden; text-overflow: ellipsis; }
+  .arvore .qtd { color: var(--suave); font-size: 11.5px; }
+  .k-decl { color: var(--azul); }
+  .k-ctrl { color: var(--dende); }
+  .k-expr { color: var(--verde); }
+  .k-valor { color: var(--suave); }
+  .legenda-cores { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 10px; font-size: 12.5px; color: var(--suave); }
+  .legenda-cores b { font: 700 12.5px var(--mono); }
+  .ln-ast { background: color-mix(in srgb, var(--azul) 16%, transparent); }
+  .calha .ast { color: var(--azul); font-weight: 700; opacity: 1; }
   .barra { display: flex; gap: 8px; margin-bottom: 10px; }
   .barra .btn { height: 30px; font-size: 13px; }
 
@@ -328,8 +344,6 @@ const NOME_FASE = {
   lexico: 'análise léxica', sintatico: 'análise sintática', semantico: 'análise semântica',
   gerador: 'geração de código', baianon: 'análise do BaiaNON', servidor: 'comunicação com o servidor',
 };
-// Campos de posição que todo nó da AST tem: na aba Árvore eles só poluiriam.
-const CAMPOS_DE_POSICAO = new Set(['linha', 'coluna', 'linhaNome', 'colunaNome', 'linhaCaminho', 'colunaCaminho', 'posParams', 'aspas']);
 const NOVO_NOME = 'novo.bnl';
 const NOVO_CONTEUDO = `// Programa novo em Baianol#
 mísera nome = "meu rei";
@@ -793,23 +807,172 @@ $('#aba-tokens').addEventListener('click', (e) => {
   if (tr) irPara(+tr.dataset.l, +tr.dataset.c, +tr.dataset.t);
 });
 
-// Desenha a AST como uma árvore que abre e fecha (<details>).
-// Campos simples (nome, op, valor...) aparecem do lado do tipo do nó;
-// campos que são outros nós viram filhos.
-function noHtml(valor, chave) {
-  const rotulo = chave !== undefined ? `<span class="chave">${esc(chave)}:</span> ` : '';
-  const simples = (v) => v === null || typeof v !== 'object' || (Array.isArray(v) && v.every((x) => x === null || typeof x !== 'object'));
-  if (simples(valor)) return `<div class="folha">${rotulo}<span class="val">${esc(JSON.stringify(valor))}</span></div>`;
-  if (Array.isArray(valor)) {
-    return `<details open><summary>${rotulo}<span class="chave">[${valor.length}]</span></summary>${valor.map((v, i) => noHtml(v, i)).join('')}</details>`;
+// ============================================================================
+// Aba Árvore: a AST no estilo YAML
+// ============================================================================
+// Em vez de mostrar o objeto cru (cheio de chaves e campos técnicos), cada nó
+// vira UMA linha: a palavra/tipo colorido + o essencial ("soma = 0", "<"...).
+// Expressão curta aparece inteira na mesma linha (i < notas.length); só as
+// grandes se abrem em filhos. Passando o mouse num nó, o trecho dele acende
+// no editor.
+
+// Como cada literal se escreve em Baianol#.
+const LITERAL_BAIANO = { true: 'rebocado', false: 'aonde', null: 'vazio', this: 'issae', 'console.log': 'amostre' };
+
+// Reescreve uma expressão como texto, do jeito que ela seria escrita no .bnl.
+function textoDe(e) {
+  switch (e.tipo) {
+    case 'Numero': return e.valor;
+    case 'Texto': return `${e.aspas}${e.valor}${e.aspas}`;
+    case 'Literal': return LITERAL_BAIANO[e.valor] || e.valor;
+    case 'Ident': return e.nome;
+    case 'Grupo': return `(${textoDe(e.expr)})`;
+    case 'Binaria': return `${textoDe(e.esq)} ${e.op} ${textoDe(e.dir)}`;
+    case 'Unaria': return `${e.op}${textoDe(e.arg)}`;
+    case 'Posfixa': return `${textoDe(e.arg)}${e.op}`;
+    case 'Atribuicao': return `${textoDe(e.alvo)} ${e.op} ${textoDe(e.valor)}`;
+    case 'Chamada': return `${textoDe(e.callee)}(${e.args.map(textoDe).join(', ')})`;
+    case 'Membro': return `${textoDe(e.objeto)}.${e.prop}`;
+    case 'Indice': return `${textoDe(e.objeto)}[${textoDe(e.indice)}]`;
+    case 'Novo': return `zerobala ${textoDe(e.classe)}(${e.args.map(textoDe).join(', ')})`;
+    case 'Lista': return `[${e.itens.map(textoDe).join(', ')}]`;
+    case 'Objeto': return `{ ${e.props.map((p) => `${p.chave}: ${textoDe(p.valor)}`).join(', ')} }`;
+    case 'FuncaoExpr': return `cuidha${e.nome ? ' ' + e.nome : ''}(${e.params.join(', ')}) { … }`;
+    default: return e.tipo;
   }
-  const campos = Object.entries(valor).filter(([k]) => k !== 'tipo' && !CAMPOS_DE_POSICAO.has(k));
-  const resumo = campos.filter(([, v]) => simples(v))
-    .map(([k, v]) => `<span class="chave">${esc(k)}=</span><span class="val">${esc(JSON.stringify(v))}</span>`).join(' ');
-  const filhos = campos.filter(([, v]) => !simples(v));
-  const cabeca = `${rotulo}<span class="no">${esc(valor.tipo || '{ }')}</span> ${resumo}`;
-  if (!filhos.length) return `<div class="folha">${cabeca}</div>`;
-  return `<details open><summary>${cabeca}</summary>${filhos.map(([k, v]) => noHtml(v, k)).join('')}</details>`;
+}
+
+// Expressão pequena o bastante pra caber inteira numa linha.
+const curta = (e) => !JSON.stringify(e).includes('"FuncaoExpr"') && contarNos(e) <= 5 && textoDe(e).length <= 34;
+
+// A última linha do .bnl que um nó ocupa (o maior "linha" entre ele e os filhos).
+function ultimaLinha(v) {
+  if (!v || typeof v !== 'object') return 0;
+  let max = typeof v.linha === 'number' ? v.linha : 0;
+  for (const x of Object.values(v)) if (x && typeof x === 'object') max = Math.max(max, ultimaLinha(x));
+  return max;
+}
+
+// Os comandos de um corpo (com ou sem chaves).
+const comandosDe = (no) => (no.tipo === 'Bloco' ? no.corpo : [no]);
+
+// Transforma um nó da AST no que aparece na linha da árvore:
+//   k       -> categoria (cor): decl, ctrl, expr ou valor
+//   titulo  -> a palavra baiana ou o tipo do nó
+//   detalhe -> o essencial, em uma linha
+//   filhos  -> [campo, nó] que abrem embaixo
+// Nós "virtuais" (tipo começando com _) agrupam filhos, como o "então" do vei.
+function vista(no) {
+  const exprCurta = (campo, e) => (curta(e) ? null : [campo, e]);
+  switch (no.tipo) {
+    case 'Programa': return { k: 'ctrl', titulo: 'Programa', detalhe: '', filhos: no.corpo.map((c) => ['', c]) };
+    case '_Grupo': return { k: 'ctrl', titulo: no.titulo, detalhe: no.detalhe || '', filhos: no.itens.map((c) => ['', c]) };
+
+    // ---- comandos ----
+    case 'DeclFuncao': return { k: 'decl', titulo: 'cuidha', detalhe: `${no.nome}(${no.params.join(', ')})`, filhos: no.corpo.corpo.map((c) => ['', c]) };
+    case 'DeclVariavel': {
+      if (no.decls.length === 1) {
+        const d = no.decls[0];
+        if (!d.valor) return { k: 'decl', titulo: no.palavra, detalhe: d.nome, filhos: [] };
+        if (curta(d.valor)) return { k: 'decl', titulo: no.palavra, detalhe: `${d.nome} = ${textoDe(d.valor)}`, filhos: [] };
+        return { k: 'decl', titulo: no.palavra, detalhe: `${d.nome} =`, filhos: [['', d.valor]] };
+      }
+      return {
+        k: 'decl', titulo: no.palavra, detalhe: no.decls.map((d) => d.nome).join(', '),
+        filhos: no.decls.map((d) => ['', { tipo: '_Decl', d, linha: d.linha, coluna: d.coluna }]),
+      };
+    }
+    case '_Decl': {
+      const d = no.d;
+      if (!d.valor) return { k: 'decl', titulo: d.nome, detalhe: '', filhos: [] };
+      return curta(d.valor)
+        ? { k: 'decl', titulo: d.nome, detalhe: `= ${textoDe(d.valor)}`, filhos: [] }
+        : { k: 'decl', titulo: d.nome, detalhe: '=', filhos: [['', d.valor]] };
+    }
+    case 'Importacao': return { k: 'decl', titulo: 'traga', detalhe: `${no.nome} de "${no.caminho}"`, filhos: [] };
+    case 'Se': {
+      const filhos = [];
+      no.ramos.forEach((r, i) => {
+        const palavra = i === 0 ? 'então' : 'opaí';
+        const cond = i === 0 ? '' : (curta(r.teste) ? textoDe(r.teste) : '');
+        const itens = [...(i > 0 && !curta(r.teste) ? [{ tipo: '_Grupo', titulo: 'condição', itens: [r.teste], linha: r.teste.linha }] : []), ...comandosDe(r.entao)];
+        filhos.push(['', { tipo: '_Grupo', titulo: palavra, detalhe: cond, itens, linha: (i === 0 ? r.entao : r.teste).linha }]);
+      });
+      if (no.senao) filhos.push(['', { tipo: '_Grupo', titulo: 'oxente', itens: comandosDe(no.senao), linha: no.senao.linha }]);
+      const t = no.ramos[0].teste;
+      if (!curta(t)) filhos.unshift(['condição', t]);
+      return { k: 'ctrl', titulo: 'vei', detalhe: curta(t) ? textoDe(t) : '', filhos };
+    }
+    case 'Enquanto': {
+      const filhos = comandosDe(no.corpo).map((c) => ['', c]);
+      if (!curta(no.teste)) filhos.unshift(['condição', no.teste]);
+      return { k: 'ctrl', titulo: 'arroche', detalhe: curta(no.teste) ? textoDe(no.teste) : '', filhos };
+    }
+    case 'Retorno':
+      if (!no.valor) return { k: 'ctrl', titulo: 'arrudeia', detalhe: '', filhos: [] };
+      return curta(no.valor)
+        ? { k: 'ctrl', titulo: 'arrudeia', detalhe: textoDe(no.valor), filhos: [] }
+        : { k: 'ctrl', titulo: 'arrudeia', detalhe: '', filhos: [['', no.valor]] };
+    case 'Pare': return { k: 'ctrl', titulo: 'morreuai', detalhe: '', filhos: [] };
+    case 'Continue': return { k: 'ctrl', titulo: 'sigacerto', detalhe: '', filhos: [] };
+    case 'Vazio': return { k: 'ctrl', titulo: ';', detalhe: 'comando vazio', filhos: [] };
+    case 'Bloco': return { k: 'ctrl', titulo: '{ }', detalhe: '', filhos: no.corpo.map((c) => ['', c]) };
+    case 'ComandoExpr': return vista(no.expr);
+
+    // ---- expressões ----
+    case 'Numero': case 'Texto': case 'Literal': case 'Ident':
+      return { k: 'valor', titulo: no.tipo, detalhe: textoDe(no), filhos: [] };
+    case 'FuncaoExpr':
+      return { k: 'decl', titulo: 'cuidha', detalhe: `${no.nome || ''}(${no.params.join(', ')})`, filhos: no.corpo.corpo.map((c) => ['', c]) };
+    default:
+      if (curta(no)) return { k: 'expr', titulo: no.tipo, detalhe: textoDe(no), filhos: [] };
+      switch (no.tipo) {
+        case 'Binaria': return { k: 'expr', titulo: 'Binaria', detalhe: no.op, filhos: [['', no.esq], ['', no.dir]] };
+        case 'Atribuicao': return { k: 'expr', titulo: 'Atribuicao', detalhe: `${textoDe(no.alvo)} ${no.op}`, filhos: [['', no.valor]] };
+        case 'Chamada': return { k: 'expr', titulo: 'Chamada', detalhe: `${textoDe(no.callee)}(…)`, filhos: no.args.map((a) => ['', a]) };
+        case 'Novo': return { k: 'expr', titulo: 'zerobala', detalhe: `${textoDe(no.classe)}(…)`, filhos: no.args.map((a) => ['', a]) };
+        case 'Membro': return { k: 'expr', titulo: 'Membro', detalhe: `.${no.prop}`, filhos: [['', no.objeto]] };
+        case 'Indice': return { k: 'expr', titulo: 'Indice', detalhe: '[ ]', filhos: [['', no.objeto], ['índice', no.indice]] };
+        case 'Unaria': case 'Posfixa': return { k: 'expr', titulo: no.tipo, detalhe: no.op, filhos: [['', no.arg]] };
+        case 'Grupo': return { k: 'expr', titulo: 'Grupo', detalhe: '( )', filhos: [['', no.expr]] };
+        case 'Lista': return { k: 'expr', titulo: 'Lista', detalhe: '', filhos: no.itens.map((x) => ['', x]) };
+        case 'Objeto': return { k: 'expr', titulo: 'Objeto', detalhe: '', filhos: no.props.map((p) => [`${p.chave}:`, p.valor]) };
+        default: return { k: 'expr', titulo: no.tipo, detalhe: '', filhos: [] };
+      }
+  }
+}
+
+// Uma linha da árvore (e, se tiver filhos, a lista deles embaixo).
+function itemArvore(campo, no, profundidade) {
+  const v = vista(no);
+  const linha = no.linha || '';
+  const ate = Math.max(ultimaLinha(no), no.linha || 0) || '';
+  const qtd = v.filhos.length > 1 ? `<span class="qtd">${v.filhos.length} itens</span>` : '';
+  const conteudo = `${campo ? `<span class="campo">${esc(campo)}</span>` : ''}<span class="titulo k-${v.k}">${esc(v.titulo)}</span>`
+    + `${v.detalhe ? `<span class="detalhe">${esc(v.detalhe)}</span>` : ''}`;
+  const pos = `data-l="${linha}" data-lf="${ate}" data-c="${no.coluna || 1}"`;
+  if (!v.filhos.length) return `<li><div class="no" ${pos}><span class="seta"></span>${conteudo}</div></li>`;
+  // Abre sozinho só o programa e os comandos de cima; o resto fica fechado.
+  return `<li><details${profundidade < 2 ? ' open' : ''}><summary class="no" ${pos}><span class="seta">▶</span>${conteudo}${qtd}</summary>`
+    + `<ul>${v.filhos.map(([c, f]) => itemArvore(c, f, profundidade + 1)).join('')}</ul></details></li>`;
+}
+
+// Acende no editor as linhas de um nó (e rola até elas, se estiverem fora da vista).
+function destacarNoEditor(de, ate) {
+  realce.querySelectorAll('.ln-ast').forEach((d) => d.classList.remove('ln-ast'));
+  calha.querySelectorAll('.ast').forEach((d) => d.classList.remove('ast'));
+  if (!de) return;
+  const linhas = realce.children, nums = calha.children;
+  for (let i = de; i <= (ate || de); i++) {
+    if (linhas[i - 1]) linhas[i - 1].classList.add('ln-ast');
+    if (nums[i - 1]) nums[i - 1].classList.add('ast');
+  }
+  const alturaLinha = parseFloat(getComputedStyle(ed).lineHeight);
+  const topo = (de - 1) * alturaLinha, base = (ate || de) * alturaLinha;
+  if (topo < ed.scrollTop || base > ed.scrollTop + ed.clientHeight - 40) {
+    ed.scrollTop = Math.max(0, topo - alturaLinha * 2);
+    sincronizarRolagem();
+  }
 }
 
 function renderizarArvore() {
@@ -817,12 +980,19 @@ function renderizarArvore() {
   const alvo = $('#aba-arvore');
   if (r && r.baianon) { alvo.innerHTML = '<p class="vazio-msg">O <code>baianon.js</code> converte direto pra JSON, sem montar uma AST separada.</p>'; return; }
   if (!r || !r.arvore) { alvo.innerHTML = '<p class="vazio-msg">Sem árvore: a análise sintática não terminou.</p>'; return; }
-  alvo.innerHTML = `<p class="legenda">Saída do <code>parser.js</code>: a árvore sintática abstrata (${contarNos(r.arvore)} nós). O gerador percorre esta árvore pra escrever o JavaScript.</p>
+  alvo.innerHTML = `<p class="legenda">Saída do <code>parser.js</code>: a árvore sintática abstrata (${contarNos(r.arvore)} nós), que o gerador percorre pra escrever o JavaScript. Passe o mouse num nó pra ver o trecho dele no código.</p>
+    <div class="legenda-cores"><span><b class="k-decl">■</b> declaração</span><span><b class="k-ctrl">■</b> controle</span><span><b class="k-expr">■</b> expressão</span><span><b class="k-valor">■</b> valor</span></div>
     <div class="barra"><button class="btn" data-abrir="1">Expandir tudo</button><button class="btn" data-abrir="0">Recolher tudo</button></div>
-    <div class="arvore">${noHtml(r.arvore)}</div>`;
+    <ul class="arvore">${itemArvore('', r.arvore, 0)}</ul>`;
   alvo.querySelectorAll('[data-abrir]').forEach((b) => {
     b.onclick = () => alvo.querySelectorAll('.arvore details').forEach((d, i) => { d.open = b.dataset.abrir === '1' || i === 0; });
   });
+  const arvore = alvo.querySelector('.arvore');
+  arvore.addEventListener('mouseover', (e) => {
+    const no = e.target.closest('.no');
+    if (no && no.dataset.l) destacarNoEditor(Number(no.dataset.l), Number(no.dataset.lf));
+  });
+  arvore.addEventListener('mouseleave', () => destacarNoEditor(null));
 }
 
 function renderizarLexemas() {
