@@ -9,15 +9,19 @@
 // O desenho é SVG feito à mão (nada de imagem externa: funciona sem internet).
 // Quem tem "reduzir movimento" ligado no sistema não vê animação.
 //
+// O que ela FALA fica em interface/falas-mascote.js (carregado antes deste).
+// Aqui fica o desenho, as poses e a lógica de quando falar.
+//
 // Uso (pela página):
 //   Mascote.iniciar({ aoClicarLinha: (linha, coluna) => ... });
-//   Mascote.dizer({ humor, fala, detalhe, linha, coluna, fitinhas, treme });
+//   Mascote.reagir('erro', { erro })     -> ela escolhe a fala (veja reagir())
+//   Mascote.dizer({ humor, fala, detalhe, linha, coluna, fitinhas, treme })
 //     humor: 'parada' | 'pensando' | 'erro' | 'ok'
 //   Mascote.sortear([...falas])  -> uma fala qualquer, sem repetir a anterior
 
 (function () {
   const SVG = `
-<svg class="masc-figura" viewBox="0 0 180 270" role="img" aria-label="Mascote: baiana de acarajé">
+<svg class="masc-figura" viewBox="0 0 180 270" role="img" aria-label="Mascote: baiana de acarajé (clique pra ela falar)"><title>Clique pra ela falar</title>
   <defs>
     <pattern id="masc-listras" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
       <rect width="8" height="8" fill="#FFFFFF"/><rect width="3.5" height="8" fill="#378ADD"/><rect x="5" width="1.5" height="8" fill="#EF9F27"/>
@@ -64,7 +68,7 @@
   const CSS = `
     .masc { position: fixed; right: 14px; bottom: 10px; z-index: 50; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
     .masc > * { pointer-events: auto; }
-    .masc-figura { width: 112px; height: 168px; flex: none; cursor: pointer; transform-origin: 50% 100%; animation: masc-balanca 4s ease-in-out infinite; filter: drop-shadow(0 4px 10px rgba(0,0,0,.18)); }
+    .masc-figura { width: 112px; height: 168px; flex: none; cursor: pointer; outline: none; transform-origin: 50% 100%; animation: masc-balanca 4s ease-in-out infinite; filter: drop-shadow(0 4px 10px rgba(0,0,0,.18)); }
     .masc-figura.pula { animation: masc-pula .45s ease 3; }
     .masc-figura.treme { animation: masc-treme .1s linear 5; }
     .masc-olhos { transform-box: fill-box; transform-origin: center; animation: masc-pisca 4.5s infinite; }
@@ -84,8 +88,16 @@
     .masc-balao.erro, .masc-balao.erro::after { border-color: var(--vermelho); }
     .masc-balao.ok, .masc-balao.ok::after { border-color: var(--verde); }
     .masc-balao.escondido { opacity: 0; transform: translateY(6px); pointer-events: none; }
+    .masc-balao.aparece { animation: masc-pop .22s ease-out; }
+    @keyframes masc-pop { from { opacity: 0; transform: translateY(8px) scale(.94); } }
     .masc-balao small { display: block; margin-top: 4px; color: var(--suave); font-size: 12.5px; word-break: break-word; }
-    .masc-balao .masc-ir { margin-top: 6px; background: none; border: 0; padding: 0; color: var(--azul); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+    .masc-pensando::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: masc-pontinhos 1.2s steps(4) infinite; }
+    @keyframes masc-pontinhos { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+    .masc-rodape { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .masc-rodape:empty { display: none; }
+    .masc-balao .masc-ir { background: none; border: 0; padding: 0; color: var(--azul); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+    .masc-recolher { margin-left: auto; background: none; border: 0; padding: 0; color: var(--suave); cursor: pointer; font: inherit; font-size: 11.5px; }
+    .masc-recolher:hover { color: var(--texto); text-decoration: underline; }
     .masc-fechar { position: absolute; top: 4px; right: 6px; border: 0; background: none; color: var(--suave); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px; border-radius: 6px; }
     .masc-fechar:hover { background: var(--fundo); }
     .masc-chamar {
@@ -99,7 +111,7 @@
       .masc-balao { max-width: 220px; margin-bottom: 60px; font-size: 13px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .masc-figura, .masc-olhos, .masc-fita { animation: none !important; }
+      .masc-figura, .masc-olhos, .masc-fita, .masc-balao.aparece, .masc-pensando::after { animation: none !important; }
       .masc-balao { transition: none; }
     }`;
 
@@ -119,7 +131,7 @@
   const CORES_FITAS = ['#E24B4A', '#EF9F27', '#378ADD', '#639922', '#D4537E', '#FFFFFF', '#7F77DD', '#1D9E75'];
   const CHAVE_RECOLHIDA = 'baianol.mascote.recolhida';
 
-  let raiz, figura, balao, botaoChamar, opcoes = {}, relogioBalao = null, ultimaFala = '';
+  let raiz, figura, balao, botaoChamar, opcoes = {}, relogioBalao = null;
 
   const p = (nome) => figura.querySelector(`[data-p="${nome}"]`);
   const ns = 'http://www.w3.org/2000/svg';
@@ -188,38 +200,124 @@
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // Uma fala qualquer da lista, sem repetir a última que ela disse.
-  function sortear(lista) {
-    const opcoesNovas = lista.length > 1 ? lista.filter((f) => f !== ultimaFala) : lista;
-    return opcoesNovas[Math.floor(Math.random() * opcoesNovas.length)];
-  }
+  // As falas moram em interface/falas-mascote.js. Se ele não carregar, ela
+  // ainda funciona com o básico.
+  const F = window.FalasMascote || {
+    FALAS: { cutucar: ['Fala, meu rei!'], cutucarDemais: ['Ô xente!'], aba: {}, baixou: ['Baixou!'], restaurou: ['Restaurado!'], pensando: ['Pera aí...'] },
+    sortear: (l) => l[0], preencher: (t) => t,
+    falaDoErro: (e) => ({ fala: 'Oxe, deu erro!', detalhe: e.mensagem }), falaDoOk: () => ({ fala: 'Tá rebocado!', detalhe: '' }),
+    saudacao: () => 'Ô meu rei, bora programar em baianês?', abertura: () => 'Bora!',
+  };
+  const sortear = (lista) => F.sortear(lista);
+
+  // Memória curta dela (vale enquanto a página estiver aberta).
+  let errosSeguidos = 0;          // pra "calma, painho" e pro "depois de N tentativas"
+  const abasVistas = new Set();   // explica cada aba só na primeira vez
+  let cutucoes = [];              // horários dos últimos cliques nela
 
   // Faz a mascote falar.
   //   humor     -> pose e rosto ('parada', 'pensando', 'erro', 'ok')
   //   fala      -> o texto principal
   //   detalhe   -> texto menor embaixo (opcional)
-  //   linha     -> se tiver, aparece "ir pra linha N" (e o balão fica clicável)
+  //   linha     -> se tiver, aparece "ir pra linha N"
   //   fitinhas  -> solta a chuva de fitinhas do Bonfim
   //   treme     -> treme de susto (padrão: sim quando o humor é 'erro')
-  //   some      -> esconde o balão sozinho depois de uns segundos
+  //   some      -> esconde o balão sozinho (padrão: sim, menos em erro).
+  //               O tempo depende do tamanho do texto.
   function dizer({ humor = 'parada', fala, detalhe = '', linha = null, coluna = 1, fitinhas: comFitinhas = false, treme, some = humor !== 'erro' }) {
-    if (!raiz) return;
-    ultimaFala = fala;
+    if (!raiz || !fala) return;
     posar(humor);
     balao.className = `masc-balao${humor === 'erro' ? ' erro' : humor === 'ok' ? ' ok' : ''}`;
-    balao.innerHTML = `<button class="masc-fechar" type="button" aria-label="Recolher a mascote" title="Recolher">×</button>${esc(fala)}`
-      + (detalhe ? `<small>${esc(detalhe)}</small>` : '')
-      + (linha ? `<button class="masc-ir" type="button">ir pra linha ${linha}</button>` : '');
+    balao.innerHTML = `<button class="masc-fechar" type="button" aria-label="Fechar o balão" title="Fechar o balão">×</button>`
+      + `<span class="masc-fala${humor === 'pensando' ? ' masc-pensando' : ''}">${esc(fala)}</span>`
+      + (detalhe ? `<small>${esc(detalhe.length > 220 ? detalhe.slice(0, 217) + '...' : detalhe)}</small>` : '')
+      + `<div class="masc-rodape">${linha ? `<button class="masc-ir" type="button">ir pra linha ${linha}</button>` : ''}`
+      + '<button class="masc-recolher" type="button" title="Esconder a mascote">recolher</button></div>';
     if (linha) balao.querySelector('.masc-ir').onclick = () => opcoes.aoClicarLinha && opcoes.aoClicarLinha(linha, coluna);
-    balao.querySelector('.masc-fechar').onclick = () => recolher(true);
+    balao.querySelector('.masc-fechar').onclick = () => balao.classList.add('escondido');
+    balao.querySelector('.masc-recolher').onclick = () => recolher(true);
 
+    // Reinicia as animações (do balão e dela).
+    balao.classList.remove('aparece');
     figura.classList.remove('pula', 'treme');
-    void figura.getBBox();   // reinicia a animação
+    void balao.offsetWidth;
+    void figura.getBBox();
+    balao.classList.add('aparece');
     if (comFitinhas) { figura.classList.add('pula'); fitinhas(); }
     if (treme !== undefined ? treme : humor === 'erro') figura.classList.add('treme');
 
     clearTimeout(relogioBalao);
-    if (some) relogioBalao = setTimeout(() => balao.classList.add('escondido'), 7000);
+    if (some) {
+      const tempo = Math.min(12000, Math.max(5000, 2500 + (fala.length + detalhe.length) * 55));
+      relogioBalao = setTimeout(() => balao.classList.add('escondido'), tempo);
+    }
+  }
+
+  // A página avisa o que aconteceu e ela decide o que dizer.
+  //   'inicio'                       -> cumprimenta conforme a hora
+  //   'abrir'     { arquivo }        -> apresenta o programa
+  //   'pensando'                     -> enquanto o programa demora
+  //   'erro'      { erro }           -> erro de compilação ou execução
+  //   'ok'        { origem, ... }    -> rodou sem erro
+  //   'aba'       { aba }            -> explica a aba (só na primeira vez)
+  //   'baixou'    { arquivo }  |  'restaurou'
+  function reagir(evento, dados = {}) {
+    switch (evento) {
+      case 'inicio':
+        return dizer({ humor: 'parada', fala: F.saudacao() });
+      case 'abrir':
+        errosSeguidos = 0;
+        return dizer({ humor: 'parada', fala: F.abertura(dados.arquivo) });
+      case 'pensando':
+        return dizer({ humor: 'pensando', fala: sortear(F.FALAS.pensando), some: false });
+      case 'erro': {
+        errosSeguidos++;
+        const { fala, detalhe } = F.falaDoErro(dados.erro);
+        // No 3º, 6º, 9º... erro seguido, ela acalma em vez de só apontar o erro.
+        const acalmar = errosSeguidos >= 3 && errosSeguidos % 3 === 0 && F.FALAS.muitosErros;
+        return dizer({
+          humor: 'erro', fala: acalmar ? sortear(F.FALAS.muitosErros) : fala, detalhe,
+          linha: dados.erro.linha, coluna: dados.erro.coluna, treme: !acalmar,
+        });
+      }
+      case 'ok': {
+        const consertou = errosSeguidos > 0;
+        const tentativas = errosSeguidos;
+        errosSeguidos = 0;
+        // Cliques na tela não comemoram toda vez (quem comenta ali é a tela).
+        if (dados.origem !== 'manual' && !consertou) return undefined;
+        const { fala, detalhe } = F.falaDoOk({ ...dados, consertou, tentativas });
+        return dizer({ humor: 'ok', fala, detalhe, fitinhas: !dados.saidaVazia || consertou });
+      }
+      case 'aba':
+        if (abasVistas.has(dados.aba) || !F.FALAS.aba[dados.aba]) return undefined;
+        abasVistas.add(dados.aba);
+        return dizer({ humor: 'parada', fala: F.FALAS.aba[dados.aba] });
+      case 'baixou':
+        return dizer({ humor: 'ok', fala: F.preencher(sortear(F.FALAS.baixou), dados) });
+      case 'restaurou':
+        errosSeguidos = 0;
+        return dizer({ humor: 'parada', fala: sortear(F.FALAS.restaurou) });
+      default:
+        return undefined;
+    }
+  }
+
+  // Clicaram nela: puxa conversa com uma dica (ou reclama se for clique demais).
+  function cutucada() {
+    // Balão de erro escondido? Mostra ele de novo em vez de mudar de assunto.
+    if (balao.classList.contains('escondido') && balao.classList.contains('erro')) {
+      balao.classList.remove('escondido');
+      return;
+    }
+    const agora = Date.now();
+    cutucoes = cutucoes.filter((t) => agora - t < 8000).concat(agora);
+    if (cutucoes.length >= 5) {
+      cutucoes = [];
+      dizer({ humor: 'erro', fala: sortear(F.FALAS.cutucarDemais), treme: true, some: true });
+      return;
+    }
+    dizer({ humor: 'parada', fala: sortear(F.FALAS.cutucar) });
   }
 
   function iniciar(o = {}) {
@@ -231,28 +329,22 @@
 
     raiz = document.createElement('div');
     raiz.className = 'masc';
-    raiz.setAttribute('role', 'status');
-    raiz.innerHTML = `<div class="masc-balao escondido" aria-live="polite"></div>${SVG}`;
+    raiz.innerHTML = `<div class="masc-balao escondido" role="status" aria-live="polite"></div>${SVG}`;
     document.body.appendChild(raiz);
     figura = raiz.querySelector('.masc-figura');
     balao = raiz.querySelector('.masc-balao');
     desenharDetalhes();
     posar('parada');
-
-    // Clicar nela mostra o balão de novo (ou uma fala de puxar conversa).
-    figura.addEventListener('click', () => {
-      if (balao.classList.contains('escondido') && balao.textContent.trim()) balao.classList.remove('escondido');
-      else dizer({ fala: sortear(['Fala, meu rei! Tô aqui de olho no teu código.', 'Ó paí, ó! Bora transpilar?', 'Quer ajuda? Erra que eu explico, visse?']) });
-    });
+    figura.addEventListener('click', cutucada);
 
     botaoChamar = document.createElement('button');
     botaoChamar.className = 'masc-chamar';
     botaoChamar.type = 'button';
     botaoChamar.textContent = 'Chamar a baiana';
-    botaoChamar.onclick = () => recolher(false);
+    botaoChamar.onclick = () => { recolher(false); dizer({ humor: 'ok', fala: 'Voltei, meu rei! Tava com saudade, foi?' }); };
     document.body.appendChild(botaoChamar);
     recolher(lerRecolhida());
   }
 
-  window.Mascote = { iniciar, dizer, sortear };
+  window.Mascote = { iniciar, dizer, reagir, sortear };
 })();

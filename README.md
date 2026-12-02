@@ -21,7 +21,13 @@ Ao rodar (botão **▶ Rodar** ou `Ctrl+Enter`), a página mostra cada fase do t
   - **Boletim:** lançar alunos e notas, tirar alunos da turma;
   - **SalvadorCard:** escolher o destino, pegar ônibus ou metrô, recarregar e deixar o tempo passar ao longo do dia;
   - **Acarajé:** montar o pedido com + e − no cardápio, pedir algo que não tem, trocar o nome do cliente;
-- uma **mascote**, a baiana de acarajé de [`interface/mascote.js`](interface/mascote.js), que comenta cada execução em baianês: explica o erro (clicando no balão, o editor vai pra linha dele), comemora com fitinhas do Bonfim quando dá certo e reage ao que acontece nas telas. Dá para recolher ela com o ×;
+- uma **mascote**, a baiana de acarajé de [`interface/mascote.js`](interface/mascote.js), que comenta tudo em baianês:
+  - cumprimenta conforme a hora do dia e apresenta cada programa;
+  - tem uma fala própria para cada tipo de erro, com a mensagem técnica embaixo e um atalho para a linha;
+  - acalma quem erra três vezes seguidas e comemora com fitinhas do Bonfim quando dá certo;
+  - explica cada aba na primeira visita, dá dicas quando alguém clica nela e reage ao que acontece nas telas.
+
+  As falas ficam separadas em [`interface/falas-mascote.js`](interface/falas-mascote.js), para a equipe editar o diálogo num lugar só, e são testadas em `testes/mascote.teste.js`. O × fecha o balão, e "recolher" esconde a mascote;
 - abas com a **saída** do programa, o **JavaScript** gerado, a lista de **tokens**, a **árvore (AST)** e a tabela de **lexemas**;
 - erros de compilação com a linha marcada no editor.
 

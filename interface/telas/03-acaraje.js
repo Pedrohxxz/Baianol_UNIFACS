@@ -86,21 +86,46 @@
       .t-comanda .avisos li .btn { margin-left: auto; height: 28px; font-size: 12.5px; }
     `,
 
-    montar(elemento, { esc, dinheiro, rodar, comentar }) {
+    montar(elemento, { esc, dinheiro, rodar, comentar = () => {}, sortear = (l) => l[0] }) {
       const dados = structuredClone(EXEMPLO);
       let cardapio = [];  // o último cardápio que o programa imprimiu
       let faltaramAntes = null;  // itens que não tinham na execução anterior (null = primeira)
+      let avisouPimenta = false;
+      // A mascote comenta com uma fala sorteada da lista ({item}, {nome}... são trocados).
+      const falar = (humor, lista, vars = {}, extra = {}) => comentar({
+        humor, fala: sortear(lista).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''), ...extra,
+      });
+      const totalDeItens = () => dados.itens.reduce((s, it) => s + it.qtd, 0);
 
       // "ABARÁ", "abara" e "Abará" viram a mesma coisa: sem acento e em minúsculas.
-      const normalizar = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      const normalizar = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
       // Muda a quantidade de um item no pedido (some da lista quando chega a zero).
       function mudar(nome, delta) {
+        const antes = totalDeItens();
         let item = dados.itens.find((it) => normalizar(it.nome) === normalizar(nome));
         if (!item) { item = { nome, qtd: 0 }; dados.itens.push(item); }
         item.qtd += delta;
         if (item.qtd <= 0) dados.itens.splice(dados.itens.indexOf(item), 1);
+        comentarMudanca(item, delta, antes);
         rodar(dados);
+      }
+
+      // A mascote comenta os momentos do pedido (item fora do cardápio ela comenta
+      // depois, em mostrar(), porque quem decide isso é o programa).
+      function comentarMudanca(item, delta, antes) {
+        const doCardapio = cardapio.find((p) => normalizar(p.nome) === normalizar(item.nome));
+        const vars = { item: item.nome };
+        if (delta > 0 && antes === 0 && doCardapio) {
+          falar('ok', ['Primeiro pedido na comanda! Tá saindo quentinho.', 'Boa escolha! {item} saindo do tabuleiro.'], vars);
+        } else if (delta > 0 && item.qtd === 5) {
+          falar('pensando', ['{item} pela quinta vez? Tá com fome, hein, meu rei!', 'Oxe, cinco de {item}! Vai dividir com a turma, foi?'], vars);
+        } else if (delta > 0 && doCardapio && doCardapio.apimentado && !avisouPimenta) {
+          avisouPimenta = true;
+          falar('pensando', ['Quer com pimenta? Cuidado que é da braba, viu?', '{item} apimentado! Bota um guaraná do lado, visse?'], vars);
+        } else if (delta < 0 && antes > 0 && totalDeItens() === 0) {
+          falar('pensando', ['Comanda vazia. Desistiu, foi?', 'Tirou tudo! Vai só olhar o tabuleiro, meu rei?']);
+        }
       }
 
       elemento.innerHTML = `
@@ -121,6 +146,7 @@
       const form = elemento.querySelector('form');
       form.elements.cliente.addEventListener('change', () => {
         dados.cliente = form.elements.cliente.value.trim() || 'Cliente';
+        falar('parada', ['Prazer, {nome}! Já anotei na comanda.', 'Ô {nome}, chega mais na barraca!'], { nome: dados.cliente });
         rodar(dados);
       });
       form.addEventListener('submit', (e) => {
@@ -150,7 +176,10 @@
 
           // Pediu algo que não tem: a mascote reclama (só da novidade, não toda vez).
           const novaFalta = faltaramAntes && r.faltou.find((n) => !faltaramAntes.includes(n));
-          if (novaFalta && comentar) comentar({ humor: 'erro', treme: false, fala: `Oxe! ${novaFalta} aqui não tem não, meu rei.`, detalhe: 'Na barraca só sai o que tá no cardápio' });
+          if (novaFalta) {
+            falar('erro', ['Oxe! {item} aqui não tem não, meu rei.', '{item}? Isso é em outra barraca, véi.', 'Tem {item} não, painho. Mas o acarajé tá uma beleza!'],
+              { item: novaFalta }, { treme: false, detalhe: 'Na barraca só sai o que tá no cardápio' });
+          }
           faltaramAntes = r.faltou;
           const qtdNoPedido = (nome) => (dados.itens.find((it) => normalizar(it.nome) === normalizar(nome)) || { qtd: 0 }).qtd;
 

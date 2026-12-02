@@ -63,7 +63,11 @@
       .t-boletim .situacao span { color: var(--suave); }
     `,
 
-    montar(elemento, { esc, rodar, comentar }) {
+    montar(elemento, { esc, rodar, comentar = () => {}, sortear = (l) => l[0] }) {
+      // A mascote comenta com uma fala sorteada da lista ({nome} e {m} são trocados).
+      const falar = (humor, lista, vars = {}, extra = {}) => comentar({
+        humor, fala: sortear(lista).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''), ...extra,
+      });
       let alunos = structuredClone(EXEMPLO);
       let ultimoLancado = null;   // o aluno que acabou de entrar (pra mascote comentar)
 
@@ -108,9 +112,18 @@
       elemento.addEventListener('click', (e) => {
         const botao = e.target.closest('[data-acao]');
         if (!botao) return;
-        if (botao.dataset.acao === 'tirar') alunos.splice(Number(botao.dataset.i), 1);
-        if (botao.dataset.acao === 'exemplo') alunos = structuredClone(EXEMPLO);
-        if (botao.dataset.acao === 'limpar') alunos = [];
+        if (botao.dataset.acao === 'tirar') {
+          const [saiu] = alunos.splice(Number(botao.dataset.i), 1);
+          if (saiu) falar('pensando', ['Tirou {nome} da turma. Trancou a matrícula, foi?', '{nome} saiu da lista. Foi pro baba, foi?'], { nome: saiu.nome });
+        }
+        if (botao.dataset.acao === 'exemplo') {
+          alunos = structuredClone(EXEMPLO);
+          falar('parada', ['Voltou a turma de exemplo: Pedro, Mainha e Lá ele.']);
+        }
+        if (botao.dataset.acao === 'limpar') {
+          alunos = [];
+          falar('pensando', ['Turma vazia! Cadê os alunos, professor?', 'Limpou tudo! Agora lança a turma do zero.']);
+        }
         rodar(alunos);
       });
 
@@ -128,11 +141,12 @@
           // (a situação quem decide é o programa Baianol#, a tela só repassa).
           const novo = ultimoLancado && resultado.slice().reverse().find((a) => a.nome === ultimoLancado);
           ultimoLancado = null;
-          if (novo && comentar) {
-            const m = novo.media.toFixed(1);
-            if (novo.situacao.startsWith('Aprovado')) comentar({ humor: 'ok', fala: `Passou, ${novo.nome}! Média ${m}, tá rebocado!`, fitinhas: true });
-            else if (novo.situacao.startsWith('Final')) comentar({ humor: 'pensando', fala: `Vixe, ${novo.nome} vai pra final com ${m}... se assunte!` });
-            else comentar({ humor: 'erro', treme: false, some: true, fala: `Aí fedeu pra ${novo.nome}: média ${m}. Semestre que vem tem mais!` });
+          if (novo) {
+            const vars = { nome: novo.nome, m: novo.media.toFixed(1).replace('.', ',') };
+            if (novo.media >= 10) falar('ok', ['Média 10?! {nome} é pra quadro de honra, meu rei!'], vars, { fitinhas: true });
+            else if (novo.situacao.startsWith('Aprovado')) falar('ok', ['Passou, {nome}! Média {m}, tá rebocado!', 'Brocou, {nome}! {m} de média, pode comemorar.'], vars, { fitinhas: true });
+            else if (novo.situacao.startsWith('Final')) falar('pensando', ['Vixe, {nome} vai pra final com {m}... se assunte!', '{nome} ficou com {m}. Final! Bora estudar, visse?'], vars);
+            else falar('erro', ['Aí fedeu pra {nome}: média {m}. Semestre que vem tem mais!', 'Lá ele! {nome} ficou com {m}. Força, que dá pra recuperar.'], vars, { treme: false, some: true });
           }
 
           const aprovados = resultado.filter((a) => a.situacao.startsWith('Aprovado')).length;

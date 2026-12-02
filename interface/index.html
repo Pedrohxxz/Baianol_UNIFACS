@@ -309,6 +309,7 @@
 </main>
 
 <!-- A mascote vem de um arquivo separado. Se ele não carregar, a página funciona igual, só sem ela. -->
+<script src="/falas-mascote.js"></script>
 <script src="/mascote.js"></script>
 <script>
 // ============================================================================
@@ -504,8 +505,10 @@ $('#arquivo').addEventListener('change', (e) => {
 $('#rodar').addEventListener('click', () => rodar('manual'));
 
 $('#restaurar').addEventListener('click', () => {
+  if (ed.value === estado.original) return;
   ed.value = estado.original;
   atualizarEditor();
+  if (window.Mascote) Mascote.reagir('restaurou');
 });
 
 $('#baixar').addEventListener('click', () => {
@@ -517,6 +520,7 @@ $('#baixar').addEventListener('click', () => {
   a.download = estado.atual.replace(/\.(bnl|bjson)$/, '') + (r.js ? '.js' : '.json');
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  if (window.Mascote) Mascote.reagir('baixou', { arquivo: a.download });
 });
 
 // ============================================================================
@@ -534,7 +538,7 @@ async function rodar(origem = 'manual') {
   estado.rodando = true;
   $('#esteira').classList.add('carregando');
   // Se demorar, a mascote fica pensando (rápido demais, nem aparece).
-  const pensando = setTimeout(() => window.Mascote && Mascote.dizer({ humor: 'pensando', fala: Mascote.sortear(FALAS_MASCOTE.pensando) }), 400);
+  const pensando = setTimeout(() => window.Mascote && Mascote.reagir('pensando'), 400);
   const arquivo = estado.atual, fonte = ed.value, baianon = ehBaianon();
   let r;
   try {
@@ -557,70 +561,24 @@ async function rodar(origem = 'manual') {
 }
 
 // ============================================================================
-// A mascote (interface/mascote.js): o que ela diz depois de cada execução
+// A mascote (interface/mascote.js + falas-mascote.js)
 // ============================================================================
-const FALAS_MASCOTE = {
-  pensando: ['Pera aí que tô arrumando o tabuleiro...', 'Deixa eu ver esse dendê aí...', 'Passando pelo léxico, sintático, semântico...'],
-  susto: ['Oxe, meu rei!', 'Vixe Maria!', 'Ô xente!', 'Ê lasqueira!', 'Ave Maria, véi!'],
-  quebrou: ['Aí fedeu!', 'Deu ruim, painho!', 'Eita, quebrou!'],
-  ok: ['Tá rebocado! Rodou que foi uma beleza.', 'Arretado! Pode botar pra rodar no Carnaval.', 'Ó paí, ó! Funcionou de primeira.', 'Massa, véi! Tudo nos conformes.'],
-};
-const ABERTURA_MASCOTE = {
-  '01-notas.bnl': 'Esse é o boletim da UNIFACS. Lança umas notas aí na tela!',
-  '02-salvadorcard.bnl': 'Bora pegar o busão? Escolhe o destino e vai, meu rei.',
-  '03-acaraje.bnl': 'Chega mais na barraca! Monta teu pedido no cardápio.',
-  'cardapio.bjson': 'Isso aqui é BaiaNON: JSON com sotaque baiano.',
-  [NOVO_NOME]: 'Folha em branco! Escreve teu programa em baianês e aperta Rodar.',
-};
-
+// A página só conta pra ela o que aconteceu; o que dizer, ela decide.
 function reagirMascote(r, origem) {
   if (!window.Mascote) return;
   const erro = erroAtual();
-  const tinhaErro = estado.tinhaErro;
-  estado.tinhaErro = !!erro;
-
-  // Deu erro: sempre avisa, traduzindo a mensagem técnica pro baianês.
   if (erro) {
-    if (erro.fase === 'execucao') {
-      const parado = r.execucao && r.execucao.parado;
-      Mascote.dizer({
-        humor: 'erro',
-        fala: parado === 'tempo' ? 'Oxe, esse arroche não para nunca! Tive que parar o programa.'
-          : parado ? 'Vixe, o programa desembestou a imprimir e eu parei ele.'
-          : `${Mascote.sortear(FALAS_MASCOTE.quebrou)} O programa quebrou rodando${erro.linha ? ` na linha ${erro.linha}` : ''}.`,
-        detalhe: parado === 'tempo' ? 'Laço infinito?' : erro.mensagem,
-        linha: erro.linha,
-      });
-      return;
-    }
-    const explicacao = erro.mensagem.replace(/^Oxe! /, '').replace(/\s*\(linha \d+, coluna \d+\)$/, '');
-    Mascote.dizer({
-      humor: 'erro',
-      fala: `${Mascote.sortear(FALAS_MASCOTE.susto)} ${explicacao}`,
-      detalhe: `Erro na ${NOME_FASE[erro.fase] || erro.fase}${erro.linha ? `, linha ${erro.linha}` : ''}`,
-      linha: erro.linha,
-      coluna: erro.coluna,
-    });
+    Mascote.reagir("erro", { erro: { ...erro, parado: r.execucao && r.execucao.parado } });
     return;
   }
-
-  // Acabou de abrir o arquivo: apresenta o programa.
-  if (origem === 'abrir') {
-    Mascote.dizer({ humor: 'parada', fala: ABERTURA_MASCOTE[estado.atual] || `Abriu ${estado.atual}, meu rei.` });
+  // Na primeira abertura (quando a página carrega) ela já deu bom dia: não atropela.
+  if (origem === "abrir") {
+    if (estado.cumprimentou) Mascote.reagir("abrir", { arquivo: estado.atual });
+    estado.cumprimentou = true;
     return;
   }
-
-  // Rodou pelo botão (ou consertou um erro): comemora com fitinhas.
-  // Cliques na tela não comemoram toda vez; quem comenta ali é a própria tela.
-  if (origem === 'manual' || tinhaErro) {
-    const ex = r.execucao;
-    Mascote.dizer({
-      humor: 'ok',
-      fala: tinhaErro ? 'Agora sim! Consertou, tá rebocado.' : Mascote.sortear(FALAS_MASCOTE.ok),
-      detalhe: r.baianon ? 'O BaiaNON virou JSON direitinho' : `As 5 fases passaram${ex ? `, rodou em ${ex.ms} ms` : ''}`,
-      fitinhas: true,
-    });
-  }
+  const ex = r.execucao;
+  Mascote.reagir("ok", { origem, baianon: !!r.baianon, saidaVazia: !!ex && !ex.saida.trim(), ms: ex ? ex.ms : null });
 }
 
 function renderizarTudo() {
@@ -1014,7 +972,10 @@ function selecionarAba(nome) {
 }
 $('#abas').addEventListener('click', (e) => {
   const botao = e.target.closest('button[data-aba]');
-  if (botao) selecionarAba(botao.dataset.aba);
+  if (!botao) return;
+  selecionarAba(botao.dataset.aba);
+  // Na primeira vez em cada aba, a mascote explica o que tem nela.
+  if (window.Mascote) Mascote.reagir('aba', { aba: botao.dataset.aba });
 });
 
 // ============================================================================
@@ -1042,7 +1003,10 @@ Abra a interface com:  npm run interface</span></div>`;
     document.head.appendChild(estilo);
   }
   renderizarLexemas();
-  if (window.Mascote) Mascote.iniciar({ aoClicarLinha: (linha, coluna) => irPara(linha, coluna, 1) });
+  if (window.Mascote) {
+    Mascote.iniciar({ aoClicarLinha: (linha, coluna) => irPara(linha, coluna, 1) });
+    Mascote.reagir('inicio');
+  }
   const primeiro = estado.arquivos.find((a) => a.nome.endsWith('.bnl'));
   abrir(primeiro ? primeiro.nome : NOVO_NOME);
 })();

@@ -92,3 +92,5 @@ module.exports = (teste) => {
     teste(`[${c.fase}] ${c.nome}`, () => esperarErro(c.fonte, c));
   }
 };
+// O catálogo também é usado pelos testes da mascote (cada erro tem que ter fala própria).
+module.exports.CASOS = CASOS;

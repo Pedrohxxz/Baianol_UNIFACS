@@ -112,8 +112,15 @@
       }
     `,
 
-    montar(elemento, { esc, rodar, comentar }) {
-      let dados, relogio, local, fimDoDia, eventosVistos;
+    montar(elemento, { esc, rodar, comentar = () => {}, sortear = (l) => l[0] }) {
+      let dados, relogio, local, fimDoDia, eventosVistos, avisouMeiaNoite;
+      // A mascote comenta com uma fala sorteada da lista ({saldo} etc. são trocados).
+      const falar = (humor, lista, vars = {}, extra = {}) => comentar({
+        humor, fala: sortear(lista).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''), ...extra,
+      });
+      // "R$ 5,20" -> 5.2
+      const valorDe = (texto) => Number(String(texto).replace(/[^\d,]/g, '').replace(',', '.'));
+      const TARIFA = 5.6;   // a mesma do 02-salvadorcard.bnl (só pro aviso de saldo baixo)
 
       function novoDia() {
         dados = { dono: 'Pedro', saldoInicial: 12, dia: [] };
@@ -121,6 +128,7 @@
         local = 'Pirajá';
         fimDoDia = false;
         eventosVistos = 0;   // quantas viagens a mascote já comentou
+        avisouMeiaNoite = false;
       }
       novoDia();
 
@@ -179,6 +187,10 @@
         destino.disabled = acabou;
         if (meiaNoite && !fimDoDia) $('[data-dica]').textContent = 'Passou da meia-noite: o busão parou. Clique em "Recomeçar o dia".';
         if (meiaNoite) $('[data-hora]').textContent = '00:00';
+        if (meiaNoite && !fimDoDia && !avisouMeiaNoite) {
+          avisouMeiaNoite = true;
+          falar('pensando', ['Passou da meia-noite! O busão recolheu, meu rei.', 'Meia-noite, véi! Agora só amanhã. Recomeça o dia aí.']);
+        }
       }
 
       elemento.addEventListener('click', (e) => {
@@ -192,7 +204,10 @@
           atualizarControles();
           return;
         }
-        if (acao === 'novo') novoDia();
+        if (acao === 'novo') {
+          novoDia();
+          falar('parada', ['Dia novo, cartão com R$ 12,00. Bora!', 'Recomeçou! Seis da manhã em Pirajá, meu rei.']);
+        }
         if (acao === 'viagem') {
           const destino = $('[data-destino]').value;
           dados.dia.push({ hora, tipo: botao.dataset.tipo, trecho: `${local} -> ${destino}` });
@@ -218,10 +233,20 @@
           fimDoDia = !!ultimo && ultimo.classe === 'paleta';
 
           // A mascote comenta o que acabou de acontecer (o programa decidiu, ela só fala).
-          if (comentar && ultimo && r.eventos.length > eventosVistos) {
-            if (ultimo.classe === 'paleta') comentar({ humor: 'erro', treme: false, fala: 'Foi na paleta, véi! O saldo não deu pra passagem.', detalhe: 'Fim do dia. Recomeça e recarrega antes, visse?' });
-            else if (ultimo.classe === 'integra') comentar({ humor: 'ok', fala: 'Integração de graça! Aproveitou bem, painho.' });
-            else if (ultimo.classe === 'recarga') comentar({ humor: 'parada', fala: `Recarregou! Agora o cartão tem ${ultimo.saldo}.` });
+          if (ultimo && r.eventos.length > eventosVistos) {
+            const vars = { saldo: ultimo.saldo, tipo: ultimo.tipo };
+            if (ultimo.classe === 'paleta') {
+              falar('erro', ['Foi na paleta, véi! O saldo não deu pra passagem.', 'Lá ele! Sem saldo, o jeito é ir a pé. Fim do dia.'], vars,
+                { treme: false, detalhe: 'Recomeça o dia e recarrega antes, visse?' });
+            } else if (ultimo.classe === 'integra') {
+              falar('ok', ['Integração de graça! Aproveitou bem, painho.', 'Pegou a integração! Essa saiu na faixa.'], vars);
+            } else if (ultimo.classe === 'recarga') {
+              falar('parada', ['Recarregou! Agora o cartão tem {saldo}.', 'Dinheiro no cartão! Saldo: {saldo}.'], vars);
+            } else if (ultimo.classe === 'paga' && valorDe(ultimo.saldo) < TARIFA) {
+              falar('pensando', ['Ó o saldo, véi! Só {saldo}. Não dá outra passagem: recarrega!', 'Saldo baixo: {saldo}. Se avexe e recarrega, meu rei.'], vars);
+            } else if (ultimo.classe === 'paga' && r.eventos.filter((e) => e.classe === 'paga').length === 1) {
+              falar('parada', ['Primeira passagem do dia! Agora tu tem 2 horas de integração.', 'Pagou o {tipo}! Na próxima em até 2 horas, a integração é de graça.'], vars);
+            }
           }
           eventosVistos = r.eventos.length;
 

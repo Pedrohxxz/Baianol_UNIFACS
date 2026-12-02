@@ -48,6 +48,9 @@ module.exports = (teste) => {
     const mascote = await pedir('GET', '/mascote.js');
     assert.strictEqual(mascote.status, 200);
     assert.ok(mascote.texto.includes('window.Mascote'));
+    const falas = await pedir('GET', '/falas-mascote.js');
+    assert.strictEqual(falas.status, 200);
+    assert.ok(falas.texto.includes('FalasMascote'));
     const ex = await pedir('GET', '/api/exemplos');
     assert.deepStrictEqual(ex.corpo.map((a) => a.nome), ['01-notas.bnl', '02-salvadorcard.bnl', '03-acaraje.bnl', 'cardapio.bjson']);
     assert.ok(ex.corpo[0].tela);
