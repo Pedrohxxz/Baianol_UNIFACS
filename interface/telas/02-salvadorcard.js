@@ -12,7 +12,14 @@
 (function () {
   const CABECALHO = /^SalvadorCard de (.+?) \| saldo inicial (.+)$/;
   const HORA = /^\d{1,2}:\d{2}$/;
-  const ICONE = { 'metrô': '🚇', 'ônibus': '🚌', recarga: '💳' };
+  // Ícones de traço simples, desenhados à mão em SVG. Usam currentColor, então
+  // pegam a cor do tipo de acontecimento (azul, verde, dendê ou vermelho).
+  const svg = (corpo) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${corpo}</svg>`;
+  const ICONE = {
+    'ônibus': svg('<rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 10h16M8 17v3M16 17v3"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/>'),
+    'metrô': svg('<rect x="5" y="3" width="14" height="14" rx="4"/><path d="M5 10h14M8 21l2-4M16 21l-2-4"/><circle cx="9" cy="13.5" r=".6"/><circle cx="15" cy="13.5" r=".6"/>'),
+    recarga: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/>'),
+  };
   const LUGARES = ['Pirajá', 'Lapa', 'Campo da Pólvora', 'Comércio', 'Liberdade', 'Paralela', 'Barra', 'Rio Vermelho', 'Pituba', 'Itapuã'];
   const INICIO_DO_DIA = 6 * 60;          // 06:00
   const DURACAO_VIAGEM = 30;             // o relógio anda isso a cada viagem
@@ -95,7 +102,7 @@
       @keyframes t-entra { from { opacity: 0; transform: translateY(-4px); } }
       .t-card .ev time { font-family: var(--mono); font-size: 13px; color: var(--suave); text-align: right; }
       .t-card .ev .icone {
-        width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; z-index: 1;
+        width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--cor); z-index: 1;
         background: var(--painel); border: 2px solid var(--cor);
       }
       .t-card .ev b { display: block; font-size: 14px; font-weight: 600; }
@@ -144,8 +151,8 @@
               <div class="relogio"><b class="hora" data-hora></b><span>Você está em <b data-local></b></span></div>
               <label>Pra onde? <select data-destino></select></label>
               <div class="fileira">
-                <button type="button" class="btn grande" data-acao="viagem" data-tipo="ônibus">🚌 Pegar ônibus</button>
-                <button type="button" class="btn grande" data-acao="viagem" data-tipo="metrô">🚇 Pegar metrô</button>
+                <button type="button" class="btn grande" data-acao="viagem" data-tipo="ônibus">Pegar ônibus</button>
+                <button type="button" class="btn grande" data-acao="viagem" data-tipo="metrô">Pegar metrô</button>
               </div>
               <div class="fileira"><span>Recarga</span>
                 <button type="button" class="btn" data-acao="recarga" data-valor="5">+ R$ 5</button>

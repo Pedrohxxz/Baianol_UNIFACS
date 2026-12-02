@@ -306,7 +306,7 @@
 
           // ---- status ----
           let status;
-          if (res.tipo === 'vitoria') status = contraIA ? (res.time === eu.nome ? 'Tu ganhou da baiana! 🏆' : 'A baiana ganhou! 💃') : `Deu ${res.time}! 🏆`;
+          if (res.tipo === 'vitoria') status = contraIA ? (res.time === eu.nome ? 'Tu ganhou da baiana, arretado!' : 'A baiana ganhou dessa vez.') : `Deu ${res.time}!`;
           else if (res.tipo === 'empate') status = 'Deu velha: empate!';
           else if (contraIA) status = res.vez === eu.nome ? 'Tua vez: clica numa casa' : 'Vez da baiana...';
           else status = `Vez do ${res.vez}`;

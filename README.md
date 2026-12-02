@@ -1,7 +1,7 @@
 # Baianol#
 
 Transpilador da linguagem **Baianol#** (baianês soteropolitano) para **JavaScript**, executável no Node.js.
-Trabalho da A3 de Teoria da Computação e Compiladores — UNIFACS.
+Trabalho da A3 de Teoria da Computação e Compiladores, na UNIFACS.
 
 ## Como usar
 
@@ -57,15 +57,15 @@ código .bnl ──► Léxico ──► tokens ──► Sintático ──► A
 
 | Arquivo | Fase | O que faz |
 |---|---|---|
-| `src/lexemas.js` | — | Tabela das palavras reservadas em baianês |
+| `src/lexemas.js` | (apoio) | Tabela das palavras reservadas em baianês |
 | `src/lexer.js` | Análise léxica | Autômato que lê caractere a caractere e gera tokens (números, strings, palavras, operadores), ignorando espaços e comentários |
 | `src/parser.js` | Análise sintática | Parser descendente recursivo: uma função por regra da gramática; monta a AST e acusa erro de sintaxe com linha e coluna |
 | `src/semantico.js` | Análise semântica | Percorre a AST com uma pilha de escopos e confere se os nomes fazem sentido (declarados, sem repetição, constantes não mudam...) |
 | `src/gerador.js` | Geração de código | Percorre a AST e escreve o JavaScript equivalente, já indentado, junto com um mapa de linhas JS → .bnl |
 | `src/baianon.js` | Subdialeto JSON | Lê arquivos `.bjson` (BaiaNON) e converte em JSON padrão |
-| `bin/baianol.js` | — | Linha de comando |
-| `interface/` | — | Interface visual: `servidor.js` (HTTP puro do Node), `index.html` (a página) e `telas/` (a tela de cada exemplo) |
-| `testes/` | — | Testes automáticos (`npm test`), com executor próprio e sem dependências |
+| `bin/baianol.js` | (apoio) | Linha de comando |
+| `interface/` | (apoio) | Interface visual: `servidor.js` (HTTP puro do Node), `index.html` (a página) e `telas/` (a tela de cada exemplo) |
+| `testes/` | (apoio) | Testes automáticos (`npm test`), com executor próprio e sem dependências |
 
 ## Tratamento de erros
 
@@ -99,8 +99,8 @@ A lista completa de erros testados está em [`testes/erros.teste.js`](testes/err
 |---|---|---|
 | `arrudeia` | `return` | "arrodear": dar a volta, voltar |
 | `vei` | `if` | "véi, se liga..." |
-| `oxente` / `oxe` | `else` | "Ôxe! Oxente!" — surpresa: senão... |
-| `opaí` | `else if` | "Ópaisso!" — olha aí, outro caso |
+| `oxente` / `oxe` | `else` | "Ôxe! Oxente!": surpresa, senão... |
+| `opaí` | `else if` | "Ópaisso!": olha aí, outro caso |
 | `mísera` | `const` | |
 | `disgraça` | `let` | |
 | `amostre` | `console.log` | "se amostrar": se exibir |

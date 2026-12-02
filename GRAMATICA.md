@@ -114,7 +114,7 @@ Conferidas pela análise semântica (`src/semantico.js`), depois que a árvore e
 7. `arrudeia` só vale dentro de uma `cuidha`.
 8. A condição de `vei`, `opaí` e `arroche` não pode ser uma atribuição `=` solta (provável confusão com `===`). Entre parênteses extras, ela é aceita.
 
-## Subdialeto JSON — BaiaNON (`.bjson`)
+## Subdialeto JSON: BaiaNON (`.bjson`)
 
 ```
 Valor    ::= Objeto | Lista | StringLiteral | ( "-" )? NumericLiteral

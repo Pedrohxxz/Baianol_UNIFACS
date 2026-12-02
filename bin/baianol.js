@@ -28,7 +28,7 @@ const Module = require('module');
 const { transpilarComMapa, tokenizar, analisar } = require('../src');
 const { baianonParaJSON } = require('../src/baianon');
 
-const USO = `Baianol# — transpilador de baianês pra JavaScript
+const USO = `Baianol#: transpilador de baianês pra JavaScript
 
 Uso:
   baianol rodar      <arquivo.bnl>

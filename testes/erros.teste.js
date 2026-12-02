@@ -10,7 +10,8 @@ const CASOS = [
   // ---------------- análise léxica ----------------
   { nome: 'caractere desconhecido', fonte: 'amostre(1) @', fase: 'lexico', contem: "Caractere desconhecido '@' (U+0040)", linha: 1, coluna: 12 },
   { nome: 'caractere invisível mostra o código', fonte: 'amostre(1);​', fase: 'lexico', contem: 'U+200B', linha: 1, coluna: 12 },
-  { nome: 'emoji fora de string', fonte: 'amostre(1); 😀', fase: 'lexico', contem: '😀', coluna: 13 },
+  // O emoji vai escrito como escape (\u{1F600}, a carinha sorrindo) pra não ter emoji no código do projeto.
+  { nome: 'emoji fora de string', fonte: 'amostre(1); \u{1F600}', fase: 'lexico', contem: '\u{1F600}', coluna: 13 },
   { nome: 'aspas curvas do Word', fonte: 'amostre(“oi”);', fase: 'lexico', contem: 'aspa curva', coluna: 9 },
   { nome: 'ternário', fonte: 'mísera a = 1 ? 2 : 3;', fase: 'lexico', contem: 'ternário' },
   { nome: 'template string (crase)', fonte: 'amostre(`oi`);', fase: 'lexico', contem: 'template string' },

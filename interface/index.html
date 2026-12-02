@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Baianol# — Playground</title>
+<title>Baianol# | Playground</title>
 <style>
   :root {
     --fundo: #f4f1ea; --painel: #ffffff; --editor: #fffdf8; --borda: #e0d9cb;
@@ -94,7 +94,7 @@
   .etapa.pulado { opacity: .55; border-style: dashed; }
   .esteira.carregando .etapa { opacity: .5; }
   .esteira.desatualizada::before {
-    content: "código editado — rode de novo pra atualizar"; order: 99; align-self: center;
+    content: "código editado, rode de novo pra atualizar"; order: 99; align-self: center;
     font-size: 12px; color: var(--dende); margin-left: 4px;
   }
 
@@ -729,7 +729,7 @@ function renderizarSaida() {
     fim = ex.parado
       ? `<span class="fim ruim">Oxe! ${esc(ex.erro.mensagem)}.</span>`
       : `<span class="fim ruim">Oxe! O programa quebrou rodando${onde}: ${esc(ex.erro.mensagem)}</span>`;
-  } else fim = `<span class="fim">— terminou em ${ex.ms} ms</span>`;
+  } else fim = `<span class="fim">(terminou em ${ex.ms} ms)</span>`;
   const saida = ex.saida ? esc(ex.saida.replace(/\n$/, '')) : '<span class="prompt">(o programa não imprimiu nada)</span>';
   const erros = ex.erros ? `\n<span class="stderr">${esc(ex.erros)}</span>` : '';
   alvo.innerHTML = `<pre class="terminal"><span class="prompt">$ node ${esc(estado.atual.replace(/\.bnl$/, '.js'))}</span>\n${saida}${erros}${fim}</pre>`;
